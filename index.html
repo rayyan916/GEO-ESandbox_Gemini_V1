@@ -84,6 +84,10 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: manipulation;
+      -webkit-user-select: none;
+      user-select: none;
       font-family: "Inter", "Noto Sans TC", "PingFang HK", "Microsoft JhengHei", sans-serif;
       background: var(--bg-app);
       color: var(--text-main);
@@ -1020,6 +1024,65 @@
       border-radius: 999px;
     }
 
+    /* 教師逐步示範解說列 */
+    .demo-banner {
+      position: absolute;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.9);
+      color: #fef3c7;
+      border: 1px solid #f59e0b;
+      border-radius: 10px;
+      padding: 7px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      z-index: 16;
+      max-width: min(560px, calc(100% - 24px));
+      text-align: center;
+      display: none;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+    }
+    .demo-banner.visible { display: block; }
+
+    /* 數據統計小卡 (洪水與土地利用) */
+    .stat-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .stat-box {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 5px 7px;
+      text-align: center;
+    }
+    .stat-box strong {
+      display: block;
+      font-size: 13.5px;
+      color: var(--primary-hover);
+      font-variant-numeric: tabular-nums;
+    }
+    .random-mission-card {
+      background: linear-gradient(135deg, #eff6ff, #f0fdf4);
+      border: 1.5px solid #38bdf8;
+      border-radius: 9px;
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+
     /* ================= 響應式設計 (平板 & 手機) ================= */
     @media (max-width: 1024px) {
       :root {
@@ -1092,6 +1155,10 @@
       <div class="mode-badge" id="headerModeBadge">自然地貌模式</div>
     </div>
     <div class="header-actions">
+      <button class="hdr-btn" id="btnSaveJSON" title="儲存地形、標示與設定為 JSON">💾 <span class="lbl-hide-sm">儲存</span></button>
+      <button class="hdr-btn" id="btnLoadJSON" title="從 JSON 檔案載入沙箱">📂 <span class="lbl-hide-sm">載入</span></button>
+      <input type="file" id="jsonFileInput" accept=".json" style="display:none;" />
+      <button class="hdr-btn" id="btnHeaderPNG" title="截圖並匯出 PNG 圖片">📷 <span class="lbl-hide-sm">截圖</span></button>
       <button class="hdr-btn" id="btnHelp" title="使用說明與課堂指引">❓ <span class="lbl-hide-sm">說明</span></button>
       <button class="hdr-btn" id="btnTeacherMode" title="切換教師示範模式">👩‍🏫 <span class="lbl-hide-sm">教師模式</span></button>
     </div>
@@ -1114,6 +1181,10 @@
         </select>
       </label>
       <button class="t-mini-btn" id="btnTeacherReset">🔄 重設目前場景</button>
+      <span style="border-left:1px solid #d97706;height:16px;"></span>
+      <button class="t-mini-btn" id="btnDemoPrev" title="重播第一步">⏮️ 重播</button>
+      <button class="t-mini-btn" id="btnDemoAuto" title="自動逐步播放降雨、水流與地形變化">🎬 逐步示範播放</button>
+      <button class="t-mini-btn" id="btnDemoNext" title="跳至下一個示範步驟">⏭️ 下一步</button>
     </div>
   </div>
 
@@ -1194,6 +1265,32 @@
             <input type="range" id="rngEvapRate" min="0" max="100" value="15" />
           </div>
 
+          <div class="sec-title">🌊 洪水模擬（暴雨、時間與排水口）</div>
+          <div class="slider-row">
+            <div class="slider-head"><span>暴雨降雨量</span><span class="slider-val" id="valFloodRain">90 mm/時</span></div>
+            <input type="range" id="rngFloodRain" min="20" max="200" step="10" value="90" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>降雨持續時間</span><span class="slider-val" id="valFloodDur">20 秒</span></div>
+            <input type="range" id="rngFloodDur" min="5" max="60" step="5" value="20" />
+          </div>
+          <div class="tool-grid">
+            <button class="tool-btn active" id="btnStartFlood" style="grid-column: span 2;">🌊 開始定時洪水模擬</button>
+            <button class="tool-btn" data-tool="placeDrain">🕳️ 放置排水口</button>
+            <button class="tool-btn danger" id="btnClearDrains">✖️ 清除排水口</button>
+          </div>
+          <label class="toggle-row">
+            <span>🚨 突顯低窪淹沒警戒範圍</span>
+            <input type="checkbox" id="chkFloodAlert" checked />
+          </label>
+          <div class="stat-card" id="floodStatsCard">
+            <div style="font-weight:700;color:#0369a1;">洪水實時監測 <span id="floodTimerLbl" style="float:right;color:#dc2626;">待機中</span></div>
+            <div class="stat-grid">
+              <div class="stat-box"><span>低窪淹沒面積</span><strong id="statFloodArea">0.0%</strong></div>
+              <div class="stat-box"><span>最高淹沒水深</span><strong id="statFloodDepth">0.0 米</strong></div>
+            </div>
+          </div>
+
           <div class="sec-title">特殊自然現象模式</div>
           <div class="tool-grid">
             <button class="tool-btn warn" data-tool="volcano">🌋 火山噴發</button>
@@ -1247,6 +1344,10 @@
             <span>顯示集水區與分水嶺</span>
             <input type="checkbox" id="chkWatershed" />
           </label>
+          <label class="toggle-row">
+            <span>顯示土地利用覆蓋圖層</span>
+            <input type="checkbox" id="chkLandUse" checked />
+          </label>
 
           <div class="sec-title">地圖比例尺與 3D 誇張度</div>
           <select class="select-input" id="selScale">
@@ -1262,18 +1363,35 @@
           </div>
         </section>
 
-        <!-- 分頁 4：地圖標示工具 -->
+        <!-- 分頁 4：地圖標示與土地利用影響 -->
         <section class="tab-pane" id="tab-markers">
-          <div class="sec-title">點擊地圖放置標示</div>
+          <div class="sec-title">土地利用覆蓋（影響滲透、徑流與洪水）</div>
+          <div class="tool-grid">
+            <button class="tool-btn" data-marker="forest">🌲 森林（高滲透）</button>
+            <button class="tool-btn" data-marker="farm">🌾 農地（中滲透）</button>
+            <button class="tool-btn" data-marker="road">🛣️ 道路（高徑流）</button>
+            <button class="tool-btn" data-marker="house">🏠 房屋（低滲透）</button>
+            <button class="tool-btn" data-marker="concrete" style="grid-column: span 2;">🧱 混凝土地面（不透水／易淹）</button>
+          </div>
+
+          <div class="stat-card" id="landUseImpactCard">
+            <div style="font-weight:700;color:#0f766e;">📊 土地覆蓋水文影響</div>
+            <div class="stat-grid">
+              <div class="stat-box"><span>不透水覆蓋</span><strong id="statImpervious">0.0%</strong></div>
+              <div class="stat-box"><span>平均滲透率</span><strong id="statInfil">100%</strong></div>
+              <div class="stat-box"><span>地表徑流係數</span><strong id="statRunoff">1.00x</strong></div>
+              <div class="stat-box"><span>洪水風險</span><strong id="statFloodRisk">低</strong></div>
+            </div>
+            <button class="t-mini-btn" id="btnClearLandUse" style="width:100%;margin-top:6px;">🌿 還原全部為自然土壤</button>
+          </div>
+
+          <div class="sec-title">其他地圖符號</div>
           <div class="tool-grid">
             <button class="tool-btn" data-marker="settlement">🏘️ 聚落</button>
-            <button class="tool-btn" data-marker="road">🛣️ 道路</button>
             <button class="tool-btn" data-marker="river">🌊 河流</button>
-            <button class="tool-btn" data-marker="farm">🌾 農地</button>
-            <button class="tool-btn" data-marker="forest">🌲 森林</button>
             <button class="tool-btn" data-marker="industry">🏭 工業區</button>
             <button class="tool-btn" data-marker="school">🏫 學校</button>
-            <button class="tool-btn" data-marker="custom">🏷️ 自訂文字</button>
+            <button class="tool-btn" data-marker="custom" style="grid-column: span 2;">🏷️ 自訂文字標籤</button>
           </div>
 
           <div class="sec-title">編輯標示</div>
@@ -1290,6 +1408,21 @@
 
         <!-- 分頁 5：教學情境與任務 -->
         <section class="tab-pane" id="tab-tasks">
+          <div class="sec-title">🎲 學生任務模式（隨機挑戰）</div>
+          <div class="random-mission-card" id="randomMissionCard">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <strong style="color:#0369a1;font-size:13.5px;">隨機地理挑戰</strong>
+              <span style="font-size:12px;font-weight:700;color:#15803d;">完成：<span id="rndScore">0</span> 題</span>
+            </div>
+            <div id="rndTaskTitle" style="font-weight:700;font-size:13px;margin-bottom:4px;">點擊下方按鈕抽出一項隨機任務！</div>
+            <div id="rndTaskDesc" style="font-size:12px;color:var(--text-muted);margin-bottom:8px;line-height:1.45;">系統會隨機要求你找出集水區、最適合耕作的地方或預測洪水氾濫位置。</div>
+            <div class="tool-grid" style="margin-bottom:4px;">
+              <button class="tool-btn active" id="btnNewRandomTask">🎲 隨機生成任務</button>
+              <button class="tool-btn" id="btnCheckRandomTask">👆 地圖點選作答</button>
+            </div>
+            <div class="task-feedback" id="rndTaskFeedback"></div>
+          </div>
+
           <div class="sec-title">選擇香港中學地理教學情境</div>
           <select class="select-input" id="selScenario">
             <option value="contours">情境一：認識等高線與地形</option>
@@ -1319,6 +1452,8 @@
             <button class="hud-pill" id="btnView2D">🗺️ 俯視圖</button>
             <button class="hud-pill active" id="btnInteractSculpt">✋ 操作工具</button>
             <button class="hud-pill" id="btnInteractOrbit">🔄 旋轉視角</button>
+            <button class="hud-pill" id="btnZoomIn" title="放大畫面">➕</button>
+            <button class="hud-pill" id="btnZoomOut" title="縮小畫面">➖</button>
             <button class="hud-pill" id="btnResetCam">🎯 重置視角</button>
           </div>
           <!-- 動態方位指南針 -->
@@ -1332,6 +1467,9 @@
             </div>
           </div>
         </div>
+
+        <!-- 教師逐步示範解說橫幅 -->
+        <div class="demo-banner" id="demoBanner"></div>
 
         <!-- 懸浮圖例面板 -->
         <div class="legend-card" id="legendCard">
@@ -1350,7 +1488,9 @@
             <div class="legend-item"><span class="legend-swatch" style="background:#dc2626;height:3px;"></span>分水嶺</div>
             <div class="legend-item">🏘️ 聚落 / 🏫 學校</div>
             <div class="legend-item">🌾 農地 / 🌲 森林</div>
-            <div class="legend-item">🛣️ 道路 / 🏭 工業區</div>
+            <div class="legend-item">🛣️ 道路 / 🏠 房屋</div>
+            <div class="legend-item">🧱 混凝土 / 🕳️ 排水口</div>
+            <div class="legend-item"><span class="legend-swatch" style="background:rgba(220,38,38,0.75);"></span>低窪淹沒警戒</div>
           </div>
         </div>
 
@@ -1447,6 +1587,7 @@
       const flowY = new Float32Array(SIZE);     // Y 方向水流速度
       const basinId = new Int16Array(SIZE);     // 所屬集水區編號
       const isDivide = new Uint8Array(SIZE);    // 是否為分水嶺邊界
+      const landUse = new Uint8Array(SIZE);     // 土地利用: 0自然, 1森林, 2農地, 3道路, 4房屋, 5混凝土
 
       // 應用程式狀態
       const state = {
@@ -1472,6 +1613,18 @@
         showArrows: false,
         showGrid: true,
         showWatershed: false,
+        showLandUse: true,
+        showFloodAlert: true,
+        floodRainMm: 90,
+        floodDurationSec: 20,
+        floodActive: false,
+        floodRemainingSec: 0,
+        floodLastTickMs: 0,
+        drains: [],                // 排水口陣列: { id, gx, gy }
+        demoStep: 0,               // 教師逐步示範步驟 (0=未啟動, 1..5)
+        demoAutoTimer: null,
+        randomTask: null,          // 目前隨機學生任務
+        randomScore: 0,
         scaleDenom: 20000,
         vertExag: 1.4,
         simPaused: false,
@@ -1511,6 +1664,8 @@
         forest:     { icon: '🌲', name: '森林' },
         industry:   { icon: '🏭', name: '工業區' },
         school:     { icon: '🏫', name: '學校' },
+        house:      { icon: '🏠', name: '房屋' },
+        concrete:   { icon: '🧱', name: '混凝土地面' },
         custom:     { icon: '🏷️', name: '自訂標籤' }
       };
 
@@ -1524,8 +1679,21 @@
         profile: '繪製剖面線',
         placeMarker: '放置地圖標示',
         moveMarker: '移動地圖標示',
-        pickTask: '任務地圖作答'
+        pickTask: '任務地圖作答',
+        placeDrain: '放置排水口',
+        pickRandomTask: '隨機任務作答'
       };
+
+      // 土地利用水文參數表 (滲透率係數, 徑流速度係數, 貼圖顏色)
+      const LANDUSE_CFG = {
+        0: { name: '自然土壤', infil: 1.0,  runoff: 1.00, color: null },
+        1: { name: '森林',     infil: 2.6,  runoff: 0.52, color: [22, 101, 52] },
+        2: { name: '農地',     infil: 1.6,  runoff: 0.78, color: [163, 230, 53] },
+        3: { name: '道路',     infil: 0.08, runoff: 1.50, color: [71, 85, 105] },
+        4: { name: '房屋',     infil: 0.14, runoff: 1.38, color: [217, 119, 6] },
+        5: { name: '混凝土地面', infil: 0.04, runoff: 1.70, color: [148, 163, 184] }
+      };
+      const MARKER_TO_LANDUSE = { forest: 1, farm: 2, road: 3, house: 4, concrete: 5 };
 
       const VIS_MODE_NAMES = {
         natural: '自然地貌模式',
@@ -1712,6 +1880,10 @@
         snow.fill(0);
         flowX.fill(0);
         flowY.fill(0);
+        landUse.fill(0);
+        state.drains = [];
+        state.floodActive = false;
+        state.floodRemainingSec = 0;
         state.profileA = null;
         state.profileB = null;
         hideProfileDrawer();
@@ -1889,7 +2061,24 @@
         const evap = state.evapRate * 0.018 * dt;
         let changed = false;
 
-        // 1. 全域降雨
+        // 1. 全域降雨與定時洪水暴雨模擬
+        if (state.floodActive) {
+          const nowMs = performance.now();
+          if (state.floodLastTickMs > 0) {
+            state.floodRemainingSec = Math.max(0, state.floodRemainingSec - ((nowMs - state.floodLastTickMs) / 1000) * state.simSpeed);
+          }
+          state.floodLastTickMs = nowMs;
+          const floodAdd = (state.floodRainMm / 100) * 0.42 * dt;
+          for (let i = 0; i < SIZE; i++) {
+            water[i] += floodAdd;
+          }
+          changed = true;
+          if (state.floodRemainingSec <= 0) {
+            state.floodActive = false;
+            updateFloodUI();
+            showToast('暴雨時間結束，請繼續觀察積水排放與淹沒變化');
+          }
+        }
         if (state.globalRain) {
           const rainAdd = state.rainIntensity * 0.28 * dt;
           for (let i = 0; i < SIZE; i++) {
@@ -1949,8 +2138,9 @@
             const totalD = dL + dR + dU + dD;
 
             if (totalD > 0.001) {
-              // 每次最多流出自身水量的一定比例，避免數值震盪
-              const maxOut = Math.min(w * 0.45, totalD * speedFactor * dt);
+              // 依土地覆蓋調整地表徑流速度（森林減慢、道路與混凝土加速）
+              const luRunoff = LANDUSE_CFG[landUse[i]].runoff;
+              const maxOut = Math.min(w * 0.48, totalD * speedFactor * luRunoff * dt);
               const k = maxOut / totalD;
               const fL = dL * k, fR = dR * k, fU = dU * k, fD = dD * k;
 
@@ -1979,7 +2169,9 @@
               if (x === 0 || x === N - 1 || y === 0 || y === N - 1) {
                 nw *= 0.65;
               }
-              nw = Math.max(0, nw - evap);
+              // 蒸發 + 土地利用下滲吸收（森林／農地高滲透，混凝土幾乎不透水）
+              const luInfil = LANDUSE_CFG[landUse[i]].infil * 0.016 * dt;
+              nw = Math.max(0, nw - evap - luInfil);
               if (nw < 0.004) nw = 0;
               water[i] = nw;
               changed = true;
@@ -2013,7 +2205,31 @@
           }
         }
 
-        // 5. 火山熔岩流動（較水黏稠，冷卻後凝結增高地形）
+        // 4.5 排水口抽水效果（強力排除周圍低窪積水）
+        if (state.drains.length > 0) {
+          for (let d = 0; d < state.drains.length; d++) {
+            const dr = state.drains[d];
+            const dcx = Math.round(dr.gx), dcy = Math.round(dr.gy);
+            const rad = 6;
+            for (let dy = -rad; dy <= rad; dy++) {
+              for (let dx = -rad; dx <= rad; dx++) {
+                const nx = dcx + dx, ny = dcy + dy;
+                if (nx < 0 || nx >= N || ny < 0 || ny >= N) continue;
+                const dist = Math.hypot(dx, dy);
+                if (dist <= rad) {
+                  const idx = ny * N + nx;
+                  if (water[idx] > 0) {
+                    const drainAmt = (1 - dist / (rad + 1)) * 1.45 * dt;
+                    water[idx] = Math.max(0, water[idx] - drainAmt);
+                    changed = true;
+                  }
+                }
+              }
+            }
+          }
+        }
+
+                // 5. 火山熔岩流動（較水黏稠，冷卻後凝結增高地形）
         let hasLava = false;
         deltaLava.fill(0);
         for (let y = 1; y < N - 1; y++) {
@@ -2168,6 +2384,17 @@
               b *= (1 + shade * factor);
             }
 
+            // 土地利用覆蓋著色 (森林、農地、道路、房屋、混凝土)
+            if (state.showLandUse && mode !== 'bw') {
+              const lu = landUse[gy * N + gx];
+              if (lu > 0) {
+                const lc = LANDUSE_CFG[lu].color;
+                r = r * 0.58 + lc[0] * 0.42;
+                g = g * 0.58 + lc[1] * 0.42;
+                b = b * 0.58 + lc[2] * 0.42;
+              }
+            }
+
             // 集水區著色與分水嶺紅線
             if (showWS) {
               const bid = basinId[gy * N + gx];
@@ -2197,6 +2424,13 @@
               r = r * (1 - wa) + wr * wa;
               g = g * (1 - wa) + wg * wa;
               b = b * (1 - wa) + wb * wa;
+              // 低窪淹沒警戒突顯 (水深 > 2.2m 時加上醒目紅紫色警戒邊框色)
+              if (state.showFloodAlert && w > 2.2 && mode !== 'bw') {
+                const fa = Math.min(0.45, (w - 2.2) * 0.08);
+                r = r * (1 - fa) + 239 * fa;
+                g = g * (1 - fa) + 48 * fa;
+                b = b * (1 - fa) + 68 * fa;
+              }
             }
 
             // 火山熔岩疊加 (橘紅發光效果)
@@ -2533,6 +2767,31 @@
           drawPointBadge(pA.x, pA.y, 'A', '#ef4444');
         }
 
+        // 1.5 繪製排水口標記
+        for (let i = 0; i < state.drains.length; i++) {
+          const dr = state.drains[i];
+          const p = gridToScreen(dr.gx, dr.gy);
+          if (!p.visible) continue;
+          overlayCtx.save();
+          overlayCtx.beginPath();
+          overlayCtx.arc(p.x, p.y, 12, 0, Math.PI * 2);
+          overlayCtx.fillStyle = 'rgba(2, 132, 199, 0.88)';
+          overlayCtx.fill();
+          overlayCtx.strokeStyle = '#ffffff';
+          overlayCtx.lineWidth = 2;
+          overlayCtx.stroke();
+          overlayCtx.font = '14px sans-serif';
+          overlayCtx.textAlign = 'center';
+          overlayCtx.textBaseline = 'middle';
+          overlayCtx.fillText('🕳️', p.x, p.y);
+          overlayCtx.font = 'bold 10.5px sans-serif';
+          overlayCtx.fillStyle = '#0f172a';
+          overlayCtx.fillRect(p.x - 20, p.y + 13, 40, 14);
+          overlayCtx.fillStyle = '#38bdf8';
+          overlayCtx.fillText('排水口', p.x, p.y + 20);
+          overlayCtx.restore();
+        }
+
         // 2. 繪製地圖標示符號
         for (let i = 0; i < state.markers.length; i++) {
           const m = state.markers[i];
@@ -2714,7 +2973,8 @@
         const samples = 100;
         const elevs = [];
         const waters = [];
-        let minH = Infinity, maxH = -Infinity;
+        let minH = Infinity, maxH = -Infinity, maxTotalH = -Infinity;
+        let minIdx = 0, maxIdx = 0;
 
         for (let i = 0; i <= samples; i++) {
           const t = i / samples;
@@ -2724,14 +2984,30 @@
           const w = sampleBilinear(water, gx, gy);
           elevs.push(h);
           waters.push(w);
-          if (h < minH) minH = h;
-          if (h + w > maxH) maxH = h + w;
+          if (h < minH) { minH = h; minIdx = i; }
+          if (h > maxH) { maxH = h; maxIdx = i; }
+          if (h + w > maxTotalH) maxTotalH = h + w;
         }
 
-        const padL = 44, padR = 16, padT = 16, padB = 26;
+        const distCells = Math.hypot(state.profileB.gx - state.profileA.gx, state.profileB.gy - state.profileA.gy);
+        const distM = Math.max(1, distCells * getCellMeters());
+        const segM = distM / samples;
+
+        // 計算每段坡度與最大／平均坡度
+        let maxSlopeDeg = 0, sumSlopeDeg = 0;
+        const segSlopes = [];
+        for (let i = 0; i < samples; i++) {
+          const deg = Math.atan(Math.abs(elevs[i + 1] - elevs[i]) / segM) * (180 / Math.PI);
+          segSlopes.push(deg);
+          sumSlopeDeg += deg;
+          if (deg > maxSlopeDeg) maxSlopeDeg = deg;
+        }
+        const avgSlopeDeg = sumSlopeDeg / samples;
+
+        const padL = 46, padR = 20, padT = 22, padB = 26;
         const plotW = W - padL - padR;
         const plotH = H - padT - padB;
-        const yMax = Math.max(400, Math.ceil(maxH / 100) * 100);
+        const yMax = Math.max(400, Math.ceil(maxTotalH / 100) * 100);
 
         // 背景水平格線
         ctx.strokeStyle = '#e2e8f0';
@@ -2758,7 +3034,7 @@
         ctx.fillStyle = 'rgba(14, 165, 233, 0.45)';
         ctx.fill();
 
-        // 地形剖面填充
+        // 地形剖面底色填充
         ctx.beginPath();
         ctx.moveTo(padL, padT + plotH);
         for (let i = 0; i <= samples; i++) {
@@ -2768,30 +3044,64 @@
         }
         ctx.lineTo(padL + plotW, padT + plotH);
         ctx.closePath();
-        ctx.fillStyle = state.visMode === 'bw' ? '#94a3b8' : '#86efac';
+        ctx.fillStyle = state.visMode === 'bw' ? 'rgba(148,163,184,0.45)' : 'rgba(134,239,172,0.45)';
         ctx.fill();
-        ctx.strokeStyle = state.visMode === 'bw' ? '#0f172a' : '#15803d';
-        ctx.lineWidth = 2;
-        ctx.stroke();
 
-        // 標記 A、B 兩端
+        // 依坡度變化繪製彩色輪廓線 (綠=緩坡 <10°, 橙=中坡 10-22°, 紅=陡坡 >22°)
+        ctx.lineWidth = 3;
+        for (let i = 0; i < samples; i++) {
+          const x1 = padL + (i / samples) * plotW;
+          const y1 = padT + plotH * (1 - elevs[i] / yMax);
+          const x2 = padL + ((i + 1) / samples) * plotW;
+          const y2 = padT + plotH * (1 - elevs[i + 1] / yMax);
+          const sd = segSlopes[i];
+          ctx.strokeStyle = state.visMode === 'bw' ? '#0f172a' : (sd >= 22 ? '#dc2626' : (sd >= 10 ? '#f59e0b' : '#16a34a'));
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
+
+        // 標示最高點與最低點
+        const maxX = padL + (maxIdx / samples) * plotW;
+        const maxY = padT + plotH * (1 - maxH / yMax);
+        const minX = padL + (minIdx / samples) * plotW;
+        const minY = padT + plotH * (1 - minH / yMax);
+
+        // 最高點紅點與標籤
+        ctx.beginPath(); ctx.arc(maxX, maxY, 5, 0, Math.PI * 2);
+        ctx.fillStyle = '#dc2626'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = '#b91c1c'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(`最高 ${Math.round(maxH)}m`, Math.max(padL + 34, Math.min(W - padR - 34, maxX)), Math.max(12, maxY - 8));
+
+        // 最低點藍點與標籤
+        ctx.beginPath(); ctx.arc(minX, minY, 5, 0, Math.PI * 2);
+        ctx.fillStyle = '#0284c7'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = '#0369a1';
+        ctx.fillText(`最低 ${Math.round(minH)}m`, Math.max(padL + 34, Math.min(W - padR - 34, minX)), Math.min(padT + plotH - 4, minY + 15));
+
+        // 標記 A、B 兩端與坡度圖例
         ctx.fillStyle = '#dc2626';
         ctx.font = 'bold 12px sans-serif';
         ctx.textAlign = 'left';
         ctx.fillText('A 點', padL, H - 7);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#475569';
+        ctx.font = '11px sans-serif';
+        ctx.fillText('坡度線色：🟢緩坡(<10°)  🟠中坡(10-22°)  🔴陡坡(>22°)', padL + plotW / 2, H - 7);
+        ctx.fillStyle = '#dc2626';
+        ctx.font = 'bold 12px sans-serif';
         ctx.textAlign = 'right';
         ctx.fillText('B 點', W - padR, H - 7);
 
-        // 計算實際水平距離 (依比例尺)
-        const distCells = Math.hypot(state.profileB.gx - state.profileA.gx, state.profileB.gy - state.profileA.gy);
-        const distM = distCells * getCellMeters();
         const distStr = distM >= 1000 ? `${(distM / 1000).toFixed(2)} 公里` : `${Math.round(distM)} 米`;
+        const slopeDesc = maxSlopeDeg >= 22 ? '起伏陡峭' : (maxSlopeDeg >= 10 ? '坡度中等' : '整體平緩');
         document.getElementById('profileStats').innerHTML =
           `<span>水平距離：<strong>${distStr}</strong></span>` +
-          `<span>起點 A：<strong>${Math.round(elevs[0])} 米</strong></span>` +
-          `<span>終點 B：<strong>${Math.round(elevs[samples])} 米</strong></span>` +
-          `<span>沿線最高：<strong>${Math.round(maxH)} 米</strong></span>` +
-          `<span>高低差：<strong>${Math.round(maxH - minH)} 米</strong></span>`;
+          `<span>最高點：<strong>${Math.round(maxH)} 米</strong></span>` +
+          `<span>最低點：<strong>${Math.round(minH)} 米</strong></span>` +
+          `<span>平均坡度：<strong>${avgSlopeDeg.toFixed(1)}°</strong></span>` +
+          `<span>最大坡度：<strong>${maxSlopeDeg.toFixed(1)}° (${slopeDesc})</strong></span>`;
       }
 
       function hideProfileDrawer() {
@@ -2799,24 +3109,69 @@
       }
 
       /* =====================================================================
-         11. 指標與觸控事件處理 (滑鼠 + 單指操作 + 雙指縮放旋轉)
+         11. 指標與觸控事件處理 (滑鼠 + 平板防誤觸／防頁面放大 + 雙指縮放)
          ===================================================================== */
       let lastPointerX = 0, lastPointerY = 0;
       let activeTouches = new Map();
       let lastPinchDist = 0;
+      let isPinching = false;
+
+      // 防止 iPadOS Safari / 平板瀏覽器多點觸控誤觸「整頁放大」而無法縮回
+      ['gesturestart', 'gesturechange', 'gestureend'].forEach(evtName => {
+        document.addEventListener(evtName, (e) => e.preventDefault(), { passive: false });
+      });
+      document.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches.length > 1) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+
+      // 同步實體觸控點數量，徹底杜絕平板殘留「幽靈觸控點」導致無故放大
+      function syncTouchReset(e) {
+        if (!e.touches || e.touches.length === 0) {
+          activeTouches.clear();
+          lastPinchDist = 0;
+          isPinching = false;
+          state.isPointerDown = false;
+          state.isRightOrOrbit = false;
+          state.draggingMarkerId = null;
+        } else if (e.touches.length === 1 && isPinching) {
+          // 雙指縮放剛放開一指時，先重置避免單指跳動
+          lastPinchDist = 0;
+        }
+      }
+      window.addEventListener('touchend', syncTouchReset, { passive: true });
+      window.addEventListener('touchcancel', syncTouchReset, { passive: true });
 
       stageEl.addEventListener('contextmenu', e => e.preventDefault());
 
-      stageEl.addEventListener('pointerdown', (e) => {
-        stageEl.setPointerCapture(e.pointerId);
-        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      function isCanvasTarget(target) {
+        return target === stageEl || target === webglCanvas || target === fallback2dCanvas || target === overlay2dCanvas;
+      }
 
-        // 雙指觸控進入縮放／旋轉模式
-        if (activeTouches.size === 2) {
-          const pts = Array.from(activeTouches.values());
-          lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-          state.isPointerDown = false;
-          return;
+      stageEl.addEventListener('pointerdown', (e) => {
+        // 點擊懸浮按鈕、圖例、指南針或剖面圖時，不攔截也不計入沙箱多點觸控
+        if (!isCanvasTarget(e.target)) return;
+
+        try { stageEl.setPointerCapture(e.pointerId); } catch (_) {}
+
+        if (e.pointerType === 'touch') {
+          // 若為主觸控點且先前無殘留縮放，清理異常過期觸控點
+          if (e.isPrimary && activeTouches.size > 0 && !isPinching) {
+            activeTouches.clear();
+          }
+          activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+          // 雙指觸控進入安全縮放模式，立即中止地形塑造
+          if (activeTouches.size >= 2) {
+            const pts = Array.from(activeTouches.values());
+            lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+            isPinching = true;
+            state.isPointerDown = false;
+            state.isRightOrOrbit = false;
+            state.draggingMarkerId = null;
+            return;
+          }
         }
 
         lastPointerX = e.clientX;
@@ -2834,6 +3189,19 @@
         // 任務點選驗證模式
         if (state.activeTool === 'pickTask' && state.activePickTask) {
           handleTaskMapPick(Math.round(hit.gx), Math.round(hit.gy));
+          return;
+        }
+
+        // 隨機學生任務地圖點選作答
+        if (state.activeTool === 'pickRandomTask' && state.randomTask) {
+          evaluateRandomTaskPick(Math.round(hit.gx), Math.round(hit.gy));
+          return;
+        }
+
+        // 放置排水口模式
+        if (state.activeTool === 'placeDrain') {
+          state.drains.push({ id: Date.now(), gx: hit.gx, gy: hit.gy });
+          showToast(`已放置排水口（目前共 ${state.drains.length} 個），將持續排走周圍積水`);
           return;
         }
 
@@ -2891,21 +3259,26 @@
       });
 
       stageEl.addEventListener('pointermove', (e) => {
-        if (activeTouches.has(e.pointerId)) {
+        if (e.pointerType === 'touch' && activeTouches.has(e.pointerId)) {
           activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
         }
 
-        // 雙指縮放
-        if (activeTouches.size === 2 && state.useWebGL) {
+        // 雙指安全縮放（限制單幀最大跳動量，防止平板手掌誤觸無故急劇放大）
+        if (isPinching && activeTouches.size >= 2 && state.useWebGL) {
           const pts = Array.from(activeTouches.values());
           const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-          if (lastPinchDist > 0) {
-            camSpherical.radius = Math.max(45, Math.min(250, camSpherical.radius - (dist - lastPinchDist) * 0.45));
-            updateCamera();
+          if (lastPinchDist > 0 && dist > 10) {
+            const rawDelta = dist - lastPinchDist;
+            if (Math.abs(rawDelta) < 90) {
+              const clamped = Math.max(-18, Math.min(18, rawDelta * 0.38));
+              camSpherical.radius = Math.max(55, Math.min(240, camSpherical.radius - clamped));
+              updateCamera();
+            }
           }
           lastPinchDist = dist;
           return;
         }
+        if (isPinching) return;
 
         // 旋轉視角
         if (state.isRightOrOrbit) {
@@ -2945,14 +3318,32 @@
       });
 
       function endPointer(e) {
-        activeTouches.delete(e.pointerId);
-        if (activeTouches.size < 2) lastPinchDist = 0;
-        state.isPointerDown = false;
-        state.isRightOrOrbit = false;
-        state.draggingMarkerId = null;
+        if (e && e.pointerId !== undefined) {
+          activeTouches.delete(e.pointerId);
+        }
+        if (activeTouches.size < 2) {
+          lastPinchDist = 0;
+        }
+        if (activeTouches.size === 0) {
+          isPinching = false;
+          state.isPointerDown = false;
+          state.isRightOrOrbit = false;
+          state.draggingMarkerId = null;
+        }
       }
       stageEl.addEventListener('pointerup', endPointer);
       stageEl.addEventListener('pointercancel', endPointer);
+      stageEl.addEventListener('lostpointercapture', endPointer);
+      window.addEventListener('pointerup', endPointer);
+      window.addEventListener('pointercancel', endPointer);
+      window.addEventListener('blur', () => {
+        activeTouches.clear();
+        lastPinchDist = 0;
+        isPinching = false;
+        state.isPointerDown = false;
+        state.isRightOrOrbit = false;
+        state.draggingMarkerId = null;
+      });
 
       stageEl.addEventListener('wheel', (e) => {
         if (!state.useWebGL) return;
@@ -2965,10 +3356,31 @@
          12. 地圖標示管理
          ===================================================================== */
       let markerSeq = 1;
+      function paintLandUseArea(gx, gy, luCode, radius) {
+        const cx = Math.round(gx), cy = Math.round(gy);
+        const r2 = radius * radius;
+        for (let dy = -radius; dy <= radius; dy++) {
+          for (let dx = -radius; dx <= radius; dx++) {
+            if (dx * dx + dy * dy > r2) continue;
+            const nx = cx + dx, ny = cy + dy;
+            if (nx >= 0 && nx < N && ny >= 0 && ny < N) {
+              landUse[ny * N + nx] = luCode;
+            }
+          }
+        }
+        state.texDirty = true;
+        updateLandUseStats();
+      }
+
       function addMarker(type, icon, label, gx, gy) {
         state.markers.push({ id: markerSeq++, type, icon, label, gx, gy });
+        if (MARKER_TO_LANDUSE[type]) {
+          paintLandUseArea(gx, gy, MARKER_TO_LANDUSE[type], Math.max(8, Math.round(state.brushSize * 0.9)));
+          showToast(`已放置「${icon} ${label}」，已套用土地覆蓋水文影響`);
+        } else {
+          showToast(`已放置標示：${icon} ${label}`);
+        }
         renderMarkerList();
-        showToast(`已放置標示：${icon} ${label}`);
       }
 
       function removeMarker(id) {
@@ -3243,6 +3655,11 @@
           sediment.fill(0);
           lava.fill(0);
           snow.fill(0);
+          landUse.fill(0);
+          state.drains = [];
+          state.floodActive = false;
+          updateFloodUI();
+          updateLandUseStats();
           state.markers = [];
           state.profileA = null;
           state.profileB = null;
@@ -3364,13 +3781,29 @@
         });
         document.getElementById('btnInteractSculpt').addEventListener('click', () => setInteractMode('sculpt'));
         document.getElementById('btnInteractOrbit').addEventListener('click', () => setInteractMode('orbit'));
+        document.getElementById('btnZoomIn').addEventListener('click', () => {
+          if (!state.useWebGL) return;
+          camSpherical.radius = Math.max(55, camSpherical.radius - 20);
+          updateCamera();
+        });
+        document.getElementById('btnZoomOut').addEventListener('click', () => {
+          if (!state.useWebGL) return;
+          camSpherical.radius = Math.min(240, camSpherical.radius + 20);
+          updateCamera();
+        });
         document.getElementById('btnResetCam').addEventListener('click', () => {
+          activeTouches.clear();
+          lastPinchDist = 0;
+          isPinching = false;
           camSpherical.theta = 0;
           camSpherical.phi = state.viewMode === '3d' ? 0.85 : 0.02;
           camSpherical.radius = state.viewMode === '3d' ? 132 : 148;
           camSpherical.targetX = 0;
           camSpherical.targetZ = 0;
+          window.scrollTo(0, 0);
+          handleResize();
           updateCamera();
+          showToast('已重置畫面縮放與視角');
         });
         document.getElementById('compassWidget').addEventListener('click', () => {
           camSpherical.theta = 0;
@@ -3436,15 +3869,80 @@
         document.getElementById('btnQuickBW').addEventListener('click', () => {
           setVisMode(state.visMode === 'bw' ? 'natural' : 'bw');
         });
-        document.getElementById('btnExportPNG').addEventListener('click', () => {
-          try {
-            const link = document.createElement('a');
-            link.download = `地理科電子沙箱_${state.visMode}.png`;
-            link.href = state.useWebGL ? webglCanvas.toDataURL('image/png') : texCanvas.toDataURL('image/png');
-            link.click();
-            showToast('已匯出目前沙箱畫面 (PNG)');
-          } catch (err) {
-            showToast('匯出失敗，請改用螢幕截圖');
+        document.getElementById('btnExportPNG').addEventListener('click', exportSandboxPNG);
+        document.getElementById('btnHeaderPNG').addEventListener('click', exportSandboxPNG);
+
+        // 儲存與載入 JSON
+        document.getElementById('btnSaveJSON').addEventListener('click', saveSandboxJSON);
+        document.getElementById('btnLoadJSON').addEventListener('click', () => {
+          document.getElementById('jsonFileInput').value = '';
+          document.getElementById('jsonFileInput').click();
+        });
+        document.getElementById('jsonFileInput').addEventListener('change', loadSandboxJSON);
+
+        // 洪水模擬控制
+        document.getElementById('rngFloodRain').addEventListener('input', e => {
+          state.floodRainMm = Number(e.target.value);
+          document.getElementById('valFloodRain').textContent = `${state.floodRainMm} mm/時`;
+        });
+        document.getElementById('rngFloodDur').addEventListener('input', e => {
+          state.floodDurationSec = Number(e.target.value);
+          document.getElementById('valFloodDur').textContent = `${state.floodDurationSec} 秒`;
+        });
+        document.getElementById('btnStartFlood').addEventListener('click', () => {
+          if (state.floodActive) {
+            state.floodActive = false;
+            state.floodRemainingSec = 0;
+            showToast('已停止定時洪水模擬');
+          } else {
+            state.floodActive = true;
+            state.floodRemainingSec = state.floodDurationSec;
+            state.floodLastTickMs = performance.now();
+            showToast(`開始暴雨洪水模擬（${state.floodRainMm} mm/時，持續 ${state.floodDurationSec} 秒）`);
+          }
+          updateFloodUI();
+        });
+        document.getElementById('btnClearDrains').addEventListener('click', () => {
+          state.drains = [];
+          showToast('已清除全部排水口');
+        });
+        document.getElementById('chkFloodAlert').addEventListener('change', e => {
+          state.showFloodAlert = e.target.checked;
+          state.texDirty = true;
+        });
+
+        // 土地利用顯示與重設
+        document.getElementById('chkLandUse').addEventListener('change', e => {
+          state.showLandUse = e.target.checked;
+          state.texDirty = true;
+        });
+        document.getElementById('btnClearLandUse').addEventListener('click', () => {
+          landUse.fill(0);
+          state.texDirty = true;
+          updateLandUseStats();
+          showToast('已將全部地表還原為自然土壤');
+        });
+
+        // 教師逐步示範播放
+        document.getElementById('btnDemoPrev').addEventListener('click', () => runTeacherDemoStep(1));
+        document.getElementById('btnDemoNext').addEventListener('click', () => {
+          const next = state.demoStep >= 5 ? 1 : state.demoStep + 1;
+          runTeacherDemoStep(next);
+        });
+        document.getElementById('btnDemoAuto').addEventListener('click', toggleTeacherDemoAuto);
+
+        // 學生隨機任務按鈕
+        document.getElementById('btnNewRandomTask').addEventListener('click', generateRandomStudentTask);
+        document.getElementById('btnCheckRandomTask').addEventListener('click', () => {
+          if (!state.randomTask) {
+            generateRandomStudentTask();
+          }
+          if (state.randomTask.mode === 'pick') {
+            setActiveTool('pickRandomTask');
+            setInteractMode('sculpt');
+            showToast('請直接點擊沙箱地圖上的位置作答！');
+          } else {
+            evaluateRandomTaskCheck();
           }
         });
         document.getElementById('btnSimPause').addEventListener('click', (e) => {
@@ -3472,6 +3970,380 @@
       }
 
       /* =====================================================================
+         14.5 新增功能：洪水監測、土地利用統計、JSON 存讀、PNG 匯出、教師逐步示範、隨機任務
+         ===================================================================== */
+      function updateFloodUI() {
+        const btn = document.getElementById('btnStartFlood');
+        const lbl = document.getElementById('floodTimerLbl');
+        if (state.floodActive) {
+          btn.textContent = '⏹️ 停止洪水模擬';
+          btn.classList.add('danger');
+          lbl.textContent = `暴雨剩餘 ${state.floodRemainingSec.toFixed(1)} 秒`;
+        } else {
+          btn.textContent = '🌊 開始定時洪水模擬';
+          btn.classList.remove('danger');
+          lbl.textContent = '待機中';
+        }
+      }
+
+      function updateFloodStats() {
+        let flooded = 0, maxW = 0;
+        for (let i = 0; i < SIZE; i++) {
+          const w = water[i];
+          if (w > 2.2) flooded++;
+          if (w > maxW) maxW = w;
+        }
+        const pct = (flooded / SIZE) * 100;
+        document.getElementById('statFloodArea').textContent = `${pct.toFixed(1)}%`;
+        document.getElementById('statFloodDepth').textContent = `${maxW.toFixed(1)} 米`;
+        if (state.floodActive) {
+          document.getElementById('floodTimerLbl').textContent = `暴雨剩餘 ${state.floodRemainingSec.toFixed(1)} 秒`;
+        }
+      }
+
+      function updateLandUseStats() {
+        let imperv = 0, sumInfil = 0, sumRunoff = 0;
+        for (let i = 0; i < SIZE; i++) {
+          const lu = landUse[i];
+          if (lu === 3 || lu === 4 || lu === 5) imperv++;
+          sumInfil += LANDUSE_CFG[lu].infil;
+          sumRunoff += LANDUSE_CFG[lu].runoff;
+        }
+        const impPct = (imperv / SIZE) * 100;
+        const avgInfil = (sumInfil / SIZE) * 100;
+        const avgRunoff = sumRunoff / SIZE;
+        const risk = impPct >= 25 ? '極高（易內澇）' : (impPct >= 10 ? '中偏高' : (avgInfil >= 120 ? '極低（植被吸水）' : '低'));
+        document.getElementById('statImpervious').textContent = `${impPct.toFixed(1)}%`;
+        document.getElementById('statInfil').textContent = `${Math.round(avgInfil)}%`;
+        document.getElementById('statRunoff').textContent = `${avgRunoff.toFixed(2)}x`;
+        document.getElementById('statFloodRisk').textContent = risk;
+      }
+
+      // 儲存沙箱完整狀態為 JSON
+      function saveSandboxJSON() {
+        try {
+          const payload = {
+            version: '2.0',
+            savedAt: new Date().toISOString(),
+            gridSize: N,
+            terrain: Array.from(terrain, v => Math.round(v * 10) / 10),
+            water: Array.from(water, v => Math.round(v * 100) / 100),
+            landUse: Array.from(landUse),
+            markers: state.markers,
+            drains: state.drains,
+            settings: {
+              visMode: state.visMode,
+              scaleDenom: state.scaleDenom,
+              contourInterval: state.contourInterval,
+              currentScenario: state.currentScenario,
+              floodRainMm: state.floodRainMm,
+              floodDurationSec: state.floodDurationSec
+            }
+          };
+          const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `地理科電子沙箱_${new Date().toISOString().slice(0, 10)}.json`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast('已儲存沙箱地形、標示與設定 (JSON)');
+        } catch (err) {
+          showToast('儲存 JSON 失敗');
+        }
+      }
+
+      // 從 JSON 載入沙箱狀態
+      function loadSandboxJSON(e) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          try {
+            const data = JSON.parse(ev.target.result);
+            if (!Array.isArray(data.terrain) || data.terrain.length !== SIZE) {
+              showToast('檔案格式不符，請選擇由本沙箱匯出的 JSON 檔');
+              return;
+            }
+            for (let i = 0; i < SIZE; i++) {
+              terrain[i] = Number(data.terrain[i]) || 120;
+              water[i] = (data.water && Number(data.water[i])) || 0;
+              landUse[i] = (data.landUse && Number(data.landUse[i])) || 0;
+            }
+            state.markers = Array.isArray(data.markers) ? data.markers : [];
+            state.drains = Array.isArray(data.drains) ? data.drains : [];
+            if (data.settings) {
+              if (data.settings.visMode) setVisMode(data.settings.visMode);
+              if (data.settings.scaleDenom) {
+                state.scaleDenom = Number(data.settings.scaleDenom);
+                document.getElementById('selScale').value = String(state.scaleDenom);
+                updateScaleWidget();
+              }
+              if (data.settings.contourInterval) {
+                state.contourInterval = Number(data.settings.contourInterval);
+                document.getElementById('rngContourInt').value = String(state.contourInterval);
+                document.getElementById('valContourInt').textContent = `${state.contourInterval} 米`;
+              }
+            }
+            state.meshDirty = true;
+            state.texDirty = true;
+            state.watershedDirty = true;
+            computeWatersheds();
+            renderMarkerList();
+            updateLandUseStats();
+            updateFloodStats();
+            showToast('已成功載入沙箱 JSON 檔案！');
+          } catch (err) {
+            showToast('讀取 JSON 失敗，請檢查檔案內容');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      // 合成主畫面 + 標示與剖面覆蓋層匯出高清晰 PNG
+      function exportSandboxPNG() {
+        try {
+          if (state.useWebGL && renderer) renderer.render(scene, camera);
+          drawOverlay2D();
+          const baseCanvas = state.useWebGL ? webglCanvas : fallback2dCanvas;
+          const out = document.createElement('canvas');
+          out.width = baseCanvas.width;
+          out.height = baseCanvas.height;
+          const octx = out.getContext('2d');
+          octx.drawImage(baseCanvas, 0, 0);
+          octx.drawImage(overlay2dCanvas, 0, 0, out.width, out.height);
+          // 加上左上角工作紙標題與比例尺浮水印
+          octx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+          octx.fillRect(14, 14, 340, 34);
+          octx.fillStyle = '#ffffff';
+          octx.font = 'bold 16px sans-serif';
+          octx.fillText(`地理科電子沙箱 | ${VIS_MODE_NAMES[state.visMode]} | 1:${state.scaleDenom.toLocaleString()}`, 24, 36);
+
+          const link = document.createElement('a');
+          link.download = `地理科電子沙箱_${state.visMode}_${Date.now()}.png`;
+          link.href = out.toDataURL('image/png');
+          link.click();
+          showToast('已匯出沙箱截圖 (PNG)，可直接放入簡報或工作紙');
+        } catch (err) {
+          showToast('匯出截圖失敗，請改用系統截圖');
+        }
+      }
+
+      // 教師逐步示範模式 (5 步引導全班觀察)
+      const DEMO_STEPS = [
+        null,
+        {
+          text: '步驟 1/5【地形與分水嶺】：先觀察山脊（紅虛線分水嶺）與等高線分布，留意地勢高低。',
+          apply: () => {
+            state.globalRain = false; state.floodActive = false;
+            state.erosionOn = false; state.depositionOn = false;
+            water.fill(0);
+            state.showWatershed = true;
+            document.getElementById('chkWatershed').checked = true;
+            computeWatersheds();
+            state.texDirty = true; state.meshDirty = true;
+            updateFloodUI();
+          }
+        },
+        {
+          text: '步驟 2/5【開始降雨與徑流】：啟動降雨，觀察雨水沿最陡坡度由分水嶺向兩側河谷匯聚。',
+          apply: () => {
+            state.showWatershed = false;
+            document.getElementById('chkWatershed').checked = false;
+            state.showArrows = true;
+            document.getElementById('chkArrows').checked = true;
+            state.globalRain = true;
+            state.rainIntensity = 0.65;
+            document.getElementById('btnGlobalRain').classList.add('active');
+            document.getElementById('btnGlobalRain').textContent = '⛈️ 全域降雨：開';
+            state.texDirty = true;
+          }
+        },
+        {
+          text: '步驟 3/5【暴雨與低窪氾濫】：加大暴雨量，觀察河流滿溢並淹沒低窪平地（紅警區）。',
+          apply: () => {
+            state.showFloodAlert = true;
+            document.getElementById('chkFloodAlert').checked = true;
+            state.floodRainMm = 150;
+            state.floodDurationSec = 12;
+            state.floodActive = true;
+            state.floodRemainingSec = 12;
+            state.floodLastTickMs = performance.now();
+            updateFloodUI();
+          }
+        },
+        {
+          text: '步驟 4/5【侵蝕與沉積變化】：開啟侵蝕與沉積模擬，觀察上游水流沖刷下切、下游低地淤積。',
+          apply: () => {
+            state.erosionOn = true; state.depositionOn = true;
+            document.getElementById('chkErosion').checked = true;
+            document.getElementById('chkDeposition').checked = true;
+            state.showArrows = false;
+            document.getElementById('chkArrows').checked = false;
+            state.texDirty = true;
+          }
+        },
+        {
+          text: '步驟 5/5【總結與工作紙】：降雨停止，可點選「繪製剖面線」或按「黑白工作紙」匯出圖片討論！',
+          apply: () => {
+            state.globalRain = false; state.floodActive = false;
+            document.getElementById('btnGlobalRain').classList.remove('active');
+            document.getElementById('btnGlobalRain').textContent = '⛈️ 全域降雨：關';
+            updateFloodUI();
+          }
+        }
+      ];
+
+      function runTeacherDemoStep(stepNum) {
+        state.demoStep = stepNum;
+        const step = DEMO_STEPS[stepNum];
+        if (!step) return;
+        step.apply();
+        const banner = document.getElementById('demoBanner');
+        banner.textContent = step.text;
+        banner.classList.add('visible');
+        showToast(`教師示範：步驟 ${stepNum} / 5`);
+      }
+
+      function toggleTeacherDemoAuto() {
+        const btn = document.getElementById('btnDemoAuto');
+        if (state.demoAutoTimer) {
+          clearInterval(state.demoAutoTimer);
+          state.demoAutoTimer = null;
+          btn.classList.remove('active');
+          btn.textContent = '🎬 逐步示範播放';
+          document.getElementById('demoBanner').classList.remove('visible');
+          showToast('已停止自動逐步示範');
+          return;
+        }
+        btn.classList.add('active');
+        btn.textContent = '⏹️ 停止示範播放';
+        runTeacherDemoStep(1);
+        state.demoAutoTimer = setInterval(() => {
+          if (state.demoStep >= 5) {
+            clearInterval(state.demoAutoTimer);
+            state.demoAutoTimer = null;
+            btn.classList.remove('active');
+            btn.textContent = '🎬 逐步示範播放';
+            return;
+          }
+          runTeacherDemoStep(state.demoStep + 1);
+        }, 6500);
+      }
+
+      // 學生隨機任務題庫
+      const RANDOM_TASK_POOL = [
+        {
+          id: 'find_watershed',
+          mode: 'pick',
+          title: '🎯 任務：找出集水區的分水嶺',
+          desc: '請在地圖上點擊分隔不同集水區的高聳山脊（分水嶺）位置。',
+          check: (gx, gy) => {
+            computeWatersheds();
+            let near = false;
+            for (let dy = -4; dy <= 4; dy++) {
+              for (let dx = -4; dx <= 4; dx++) {
+                const nx = gx + dx, ny = gy + dy;
+                if (nx >= 0 && nx < N && ny >= 0 && ny < N && isDivide[ny * N + nx]) near = true;
+              }
+            }
+            const h = terrain[gy * N + gx];
+            if (near && h > 240) return { ok: true, msg: `太棒了！你成功找到海拔 ${Math.round(h)} 米的分水嶺山脊！` };
+            return { ok: false, msg: `此處（${Math.round(h)} 米）不在主要分水嶺上，建議開啟「顯示集水區與分水嶺」輔助觀察。` };
+          }
+        },
+        {
+          id: 'find_farming',
+          mode: 'pick',
+          title: '🌾 任務：標出最適合耕作的地方',
+          desc: '請點選坡度平緩（< 12°）且地勢適中（100–260 米）的河谷平地。',
+          check: (gx, gy) => {
+            const s = getSlopeDeg(gx, gy);
+            const h = terrain[gy * N + gx];
+            if (s < 12 && h >= 100 && h <= 260) {
+              return { ok: true, msg: `答對了！此處坡度僅 ${s.toFixed(1)}°、海拔 ${Math.round(h)} 米，土層較厚且便於灌溉耕作。` };
+            }
+            return { ok: false, msg: `此處坡度 ${s.toFixed(1)}°、海拔 ${Math.round(h)} 米，較不理想。請尋找綠色平緩低地！` };
+          }
+        },
+        {
+          id: 'predict_flood',
+          mode: 'pick',
+          title: '🌊 任務：預測哪裡會最先出現洪水',
+          desc: '請根據等高線與河谷走勢，點擊暴雨時最容易積水氾濫的低窪處。',
+          check: (gx, gy) => {
+            let minH = Infinity;
+            for (let i = 0; i < SIZE; i++) if (terrain[i] < minH) minH = terrain[i];
+            const h = terrain[gy * N + gx];
+            const w = water[gy * N + gx];
+            if (h <= minH + 65 || w >= 2.5) {
+              return { ok: true, msg: `預測準確！此處海拔僅 ${Math.round(h)} 米，屬於低窪匯水區，暴雨時會優先氾濫。` };
+            }
+            return { ok: false, msg: `此處海拔 ${Math.round(h)} 米偏高（全圖最低約 ${Math.round(minH)} 米），雨水會向更低處流走。` };
+          }
+        },
+        {
+          id: 'find_steep',
+          mode: 'pick',
+          title: '⛰️ 任務：找出最陡峭的斜坡',
+          desc: '觀察等高線最密集的區域，點擊坡度超過 22° 的陡坡。',
+          check: (gx, gy) => {
+            const s = getSlopeDeg(gx, gy);
+            if (s >= 22) return { ok: true, msg: `答對了！此處坡度高達 ${s.toFixed(1)}°，等高線非常密集。` };
+            return { ok: false, msg: `此處坡度為 ${s.toFixed(1)}°，請尋找等高線更緊密的地方。` };
+          }
+        },
+        {
+          id: 'find_peak',
+          mode: 'pick',
+          title: '🏔️ 任務：找出地圖上的最高峰',
+          desc: '根據等高線數值與分層設色，點擊全圖海拔最高的山頂位置。',
+          check: (gx, gy) => {
+            let maxH = -1;
+            for (let i = 0; i < SIZE; i++) if (terrain[i] > maxH) maxH = terrain[i];
+            const h = terrain[gy * N + gx];
+            if (h >= maxH - 40) return { ok: true, msg: `答對了！此處海拔 ${Math.round(h)} 米，接近最高主峰（${Math.round(maxH)} 米）。` };
+            return { ok: false, msg: `此處海拔 ${Math.round(h)} 米，主峰高達 ${Math.round(maxH)} 米，請繼續尋找！` };
+          }
+        }
+      ];
+
+      function generateRandomStudentTask() {
+        const prevId = state.randomTask ? state.randomTask.id : '';
+        const candidates = RANDOM_TASK_POOL.filter(t => t.id !== prevId);
+        const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+        state.randomTask = chosen;
+        document.getElementById('rndTaskTitle').textContent = chosen.title;
+        document.getElementById('rndTaskDesc').textContent = chosen.desc;
+        const fb = document.getElementById('rndTaskFeedback');
+        fb.className = 'task-feedback';
+        fb.textContent = '';
+        setActiveTool('pickRandomTask');
+        setInteractMode('sculpt');
+        showToast('已隨機生成新任務，請在地圖上點選作答！');
+      }
+
+      function evaluateRandomTaskPick(gx, gy) {
+        if (!state.randomTask) return;
+        const res = state.randomTask.check(gx, gy);
+        const fb = document.getElementById('rndTaskFeedback');
+        fb.textContent = res.msg;
+        fb.className = `task-feedback ${res.ok ? 'ok' : 'err'}`;
+        if (res.ok) {
+          state.randomScore++;
+          document.getElementById('rndScore').textContent = String(state.randomScore);
+          setActiveTool('raise');
+          showToast('🎉 隨機任務挑戰成功！');
+        } else {
+          showToast('再試一次，查看回饋提示！');
+        }
+      }
+
+      function evaluateRandomTaskCheck() {
+        showToast('請在地圖上點選作答');
+      }
+
+      /* =====================================================================
          15. 主動畫迴圈
          ===================================================================== */
       function animate() {
@@ -3483,6 +4355,9 @@
         if (state.watershedDirty && state.showWatershed && state.frameCount % 12 === 0) {
           computeWatersheds();
           state.texDirty = true;
+        }
+        if (state.frameCount % 15 === 0) {
+          updateFloodStats();
         }
         if (state.texDirty) {
           updateTerrainTexture();
@@ -3505,6 +4380,8 @@
         generateScenarioTerrain('contours');
         renderScenarioUI();
         renderMarkerList();
+        updateLandUseStats();
+        updateFloodStats();
         animate();
       });
     })();
