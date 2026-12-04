@@ -1,0 +1,3513 @@
+<!DOCTYPE html>
+<!--
+================================================================================
+  地理科電子沙箱 (Geography Digital Sandbox) — 香港中學地理科互動教學網頁
+================================================================================
+【使用說明】
+1. 開啟方式：
+   直接雙擊本 index.html 檔案，即可於 Chrome、Safari、Edge 或平板／手機瀏覽器使用。
+   無需登入、無需伺服器資料庫，亦不需任何鏡頭或深度感測器。
+
+2. 基本操作：
+   - 地形塑造：在左側（手機為底部）工具面板選擇「堆高／造山」、「挖低／造谷」、
+     「平滑」或「鏟平」，以滑鼠左鍵或單指在沙箱上按住拖曳即可即時改變地形。
+   - 視角控制：
+     * 點擊畫面上方「俯視圖 (2D)」或「3D 立體檢視」切換視角。
+     * 在 3D 模式中，可按「旋轉視角」按鈕單指／左鍵旋轉，或隨時使用「滑鼠右鍵拖曳」
+       ／「雙指拖曳」旋轉與平移，「滾輪」／「雙指縮放」放大縮小。
+   - 水文與自然現象：
+     * 選擇「點擊降雨」並點擊沙箱，或開啟「全域降雨」觀察水流由高向低流動與積聚。
+     * 可嘗試「火山模式」模擬熔岩流、「雪山／融雪模式」觀察高山積雪與融水，
+       以及開關「侵蝕模擬」與「沉積模擬」。
+   - 地圖閱讀與剖面圖：
+     * 於「標示」分頁放置聚落、農地、學校等符號，可拖曳移動或刪除。
+     * 使用「繪製剖面線」在沙箱上點選 A、B 兩點，即時產生地形剖面圖。
+   - 教學情境與教師模式：
+     * 於「任務」分頁切換三個香港中學地理科情境，完成互動點選與問題檢測。
+     * 點擊頂部「教師模式」可隱藏提示答案、切換黑白列印模式、匯出地圖圖片及調整模擬速度。
+
+3. 建議課堂活動：
+   - 中一至中三（地圖閱讀）：開啟「認識等高線與地形」，讓學生堆出山谷、山咀、鞍部與陡崖，
+     並切換「等高線模式」及繪製剖面圖對照。
+   - 中二至中五（河流與水資源）：開啟「河流、集水區與氾濫」，開啟「集水區與分水嶺」顯示，
+     模擬上游暴雨與中下游氾濫，再開啟侵蝕與沉積觀察河谷變化。
+   - 中三至中六（農業與聚落選址）：開啟「選擇合適的農業用地」，引導學生利用坡度、高度及
+     防洪風險分析，規劃農地與聚落位置。
+
+4. 注意事項：
+   - 本網頁優先使用 WebGL (Three.js) 進行即時 3D 地形渲染；若裝置不支援 WebGL 或處於
+     完全離線環境未能載入 Three.js，系統將自動切換至 HTML5 2D Canvas 模式確保正常運作。
+   - 若於較舊手機或平板使用，可於「教師模式」調低模擬速度或關閉不需要的疊加圖層以維持流暢。
+================================================================================
+-->
+<html lang="zh-Hant-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>地理科電子沙箱 — 互動地形與水文教學模擬</title>
+  <!-- 載入 Three.js (r128) 以提供高效能 WebGL 3D 地形檢視 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg-app: #0f172a;
+      --bg-panel: #ffffff;
+      --bg-panel-soft: #f8fafc;
+      --bg-card: #f1f5f9;
+      --border: #e2e8f0;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --primary: #0284c7;
+      --primary-hover: #0369a1;
+      --primary-soft: #e0f2fe;
+      --accent: #0d9488;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --warn: #d97706;
+      --warn-soft: #fef3c7;
+      --success: #16a34a;
+      --success-soft: #dcfce7;
+      --radius: 10px;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
+      --header-h: 52px;
+      --sidebar-w: 320px;
+      --infobar-h: 42px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Inter", "Noto Sans TC", "PingFang HK", "Microsoft JhengHei", sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-size: 14px;
+    }
+
+    /* ================= 頂部標題列 ================= */
+    .app-header {
+      height: var(--header-h);
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      border-bottom: 1px solid #1e293b;
+      z-index: 30;
+      position: relative;
+      gap: 8px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #0284c7, #0d9488);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 16px;
+      white-space: nowrap;
+      letter-spacing: 0.3px;
+    }
+
+    .mode-badge {
+      background: #1e293b;
+      color: #38bdf8;
+      border: 1px solid #334155;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 220px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .hdr-btn {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s, border-color 0.15s;
+      white-space: nowrap;
+    }
+
+    .hdr-btn:hover {
+      background: #334155;
+    }
+
+    .hdr-btn.active {
+      background: var(--primary);
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+
+    .hdr-btn.teacher-on {
+      background: #b45309;
+      border-color: #f59e0b;
+      color: #fff;
+    }
+
+    /* ================= 主體版面 ================= */
+    .app-main {
+      display: flex;
+      height: calc(100vh - var(--header-h));
+      width: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* ================= 工具面板 (電腦側邊 / 手機底部抽屜) ================= */
+    .tool-panel {
+      width: var(--sidebar-w);
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      z-index: 20;
+      flex-shrink: 0;
+      transition: transform 0.25s ease, height 0.25s ease;
+    }
+
+    .panel-tabs {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      background: var(--bg-panel-soft);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 10px 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      border-bottom: 2.5px solid transparent;
+      transition: color 0.15s, background 0.15s;
+    }
+
+    .tab-btn span.t-ico {
+      font-size: 16px;
+      line-height: 1.1;
+    }
+
+    .tab-btn:hover {
+      background: #f1f5f9;
+      color: var(--text-main);
+    }
+
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      background: #ffffff;
+    }
+
+    .panel-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .tab-pane {
+      display: none;
+    }
+
+    .tab-pane.active {
+      display: block;
+    }
+
+    .sec-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin: 12px 0 8px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sec-title:first-child {
+      margin-top: 0;
+    }
+
+    .tool-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+
+    .tool-grid.cols-3 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .tool-btn {
+      background: var(--bg-card);
+      border: 1.5px solid transparent;
+      border-radius: 8px;
+      padding: 8px 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-height: 40px;
+      transition: all 0.15s;
+      text-align: center;
+    }
+
+    .tool-btn:hover {
+      background: #e2e8f0;
+    }
+
+    .tool-btn.active {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary-hover);
+    }
+
+    .tool-btn.danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .tool-btn.danger:hover {
+      background: #fecaca;
+    }
+
+    .tool-btn.warn.active {
+      background: var(--warn-soft);
+      border-color: var(--warn);
+      color: #92400e;
+    }
+
+    .tool-btn.success.active {
+      background: var(--success-soft);
+      border-color: var(--success);
+      color: #166534;
+    }
+
+    .slider-row {
+      margin-bottom: 10px;
+      background: var(--bg-panel-soft);
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+
+    .slider-val {
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+      cursor: pointer;
+      height: 6px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      background: var(--bg-panel-soft);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .toggle-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .select-input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-main);
+      margin-bottom: 8px;
+    }
+
+    /* ================= 沙箱主視窗 ================= */
+    .viewport-wrap {
+      flex: 1;
+      position: relative;
+      background: #1e293b;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      height: 100%;
+    }
+
+    .canvas-stage {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .canvas-stage.orbit-cursor {
+      cursor: grab;
+    }
+
+    .canvas-stage.orbit-cursor:active {
+      cursor: grabbing;
+    }
+
+    #webglCanvas, #fallback2dCanvas, #overlay2dCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #overlay2dCanvas {
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    /* 懸浮視角快捷列 */
+    .viewport-hud-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 12;
+      gap: 8px;
+    }
+
+    .hud-pill-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .hud-pill {
+      background: rgba(15, 23, 42, 0.84);
+      backdrop-filter: blur(6px);
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+      transition: background 0.15s;
+    }
+
+    .hud-pill:hover {
+      background: rgba(30, 41, 59, 0.95);
+    }
+
+    .hud-pill.active {
+      background: var(--primary);
+      border-color: #7dd3fc;
+      color: #fff;
+    }
+
+    /* 方位指南針 */
+    .compass-widget {
+      pointer-events: auto;
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.84);
+      backdrop-filter: blur(6px);
+      border: 1.5px solid rgba(148, 163, 184, 0.45);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .compass-dial {
+      width: 48px;
+      height: 48px;
+      position: relative;
+      transition: transform 0.08s linear;
+    }
+
+    .compass-lbl {
+      position: absolute;
+      font-size: 10px;
+      font-weight: 800;
+      color: #cbd5e1;
+      line-height: 1;
+    }
+
+    .compass-lbl.n { top: 2px; left: 50%; transform: translateX(-50%); color: #f87171; font-size: 11px; }
+    .compass-lbl.s { bottom: 2px; left: 50%; transform: translateX(-50%); }
+    .compass-lbl.e { right: 3px; top: 50%; transform: translateY(-50%); }
+    .compass-lbl.w { left: 3px; top: 50%; transform: translateY(-50%); }
+
+    .compass-needle {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 6px;
+      height: 22px;
+      transform: translate(-50%, -50%);
+    }
+
+    .compass-needle::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      border-left: 3px solid transparent;
+      border-right: 3px solid transparent;
+      border-bottom: 11px solid #ef4444;
+    }
+
+    .compass-needle::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      border-left: 3px solid transparent;
+      border-right: 3px solid transparent;
+      border-top: 11px solid #e2e8f0;
+    }
+
+    /* 懸浮比例尺與圖例按鈕 */
+    .viewport-hud-bottom {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 12;
+      gap: 8px;
+    }
+
+    .scale-widget {
+      pointer-events: auto;
+      background: rgba(15, 23, 42, 0.84);
+      backdrop-filter: blur(6px);
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    }
+
+    .scale-bar-line {
+      width: 96px;
+      height: 7px;
+      border: 1.5px solid #f8fafc;
+      border-top: none;
+      margin-top: 3px;
+      display: flex;
+    }
+
+    .scale-bar-seg {
+      flex: 1;
+      height: 100%;
+    }
+
+    .scale-bar-seg:nth-child(odd) {
+      background: #f8fafc;
+    }
+
+    /* 懸浮圖例卡片 */
+    .legend-card {
+      position: absolute;
+      bottom: 54px;
+      right: 10px;
+      width: 245px;
+      max-height: 62%;
+      overflow-y: auto;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 10px 12px;
+      z-index: 15;
+      font-size: 12px;
+    }
+
+    .legend-card.hidden {
+      display: none;
+    }
+
+    .legend-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 13px;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .legend-close {
+      border: none;
+      background: transparent;
+      font-size: 16px;
+      cursor: pointer;
+      color: var(--text-muted);
+      padding: 0 4px;
+    }
+
+    .legend-ramp {
+      height: 14px;
+      border-radius: 4px;
+      margin: 4px 0 3px 0;
+      border: 1px solid #cbd5e1;
+    }
+
+    .legend-ramp-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .legend-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px 8px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+    }
+
+    .legend-swatch {
+      width: 14px;
+      height: 10px;
+      border-radius: 2px;
+      flex-shrink: 0;
+      border: 1px solid rgba(0, 0, 0, 0.2);
+    }
+
+    /* 教師模式橫幅工具列 */
+    .teacher-bar {
+      background: #fef3c7;
+      border-bottom: 1px solid #f59e0b;
+      padding: 6px 12px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 12.5px;
+      color: #78350f;
+      z-index: 18;
+    }
+
+    .teacher-bar.visible {
+      display: flex;
+    }
+
+    .teacher-controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .t-mini-btn {
+      background: #fff;
+      border: 1px solid #d97706;
+      color: #92400e;
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .t-mini-btn.active {
+      background: #d97706;
+      color: #fff;
+    }
+
+    /* 底部即時資訊面板 */
+    .info-bar {
+      min-height: var(--infobar-h);
+      background: #0f172a;
+      color: #e2e8f0;
+      border-top: 1px solid #1e293b;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      padding: 6px 12px;
+      font-size: 12px;
+      z-index: 15;
+    }
+
+    .info-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .info-chip strong {
+      color: #38bdf8;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 地形剖面圖面板 */
+    .profile-drawer {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 52px;
+      background: rgba(255, 255, 255, 0.97);
+      border: 1px solid #cbd5e1;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 10px 14px;
+      z-index: 22;
+      display: none;
+    }
+
+    .profile-drawer.visible {
+      display: block;
+    }
+
+    .profile-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-weight: 700;
+      font-size: 13.5px;
+    }
+
+    #profileCanvas {
+      width: 100%;
+      height: 150px;
+      display: block;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      background: #f8fafc;
+    }
+
+    /* 教學情境卡片 */
+    .scenario-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+
+    .scenario-title {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--primary-hover);
+      margin-bottom: 4px;
+    }
+
+    .scenario-desc {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      line-height: 1.45;
+      margin-bottom: 8px;
+    }
+
+    .task-item {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px;
+      margin-bottom: 8px;
+      font-size: 12.5px;
+    }
+
+    .task-item.done {
+      border-color: var(--success);
+      background: #f0fdf4;
+    }
+
+    .task-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 6px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .task-status {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #475569;
+      flex-shrink: 0;
+    }
+
+    .task-item.done .task-status {
+      background: var(--success);
+      color: #fff;
+    }
+
+    .quiz-opt {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 6px 8px;
+      margin-top: 5px;
+      font-size: 12px;
+      cursor: pointer;
+      color: var(--text-main);
+    }
+
+    .quiz-opt:hover {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+    }
+
+    .task-feedback {
+      margin-top: 6px;
+      font-size: 12px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      display: none;
+    }
+
+    .task-feedback.ok {
+      display: block;
+      background: var(--success-soft);
+      color: #166534;
+    }
+
+    .task-feedback.err {
+      display: block;
+      background: var(--warn-soft);
+      color: #92400e;
+    }
+
+    .hint-box {
+      margin-top: 6px;
+      font-size: 12px;
+      background: #eff6ff;
+      color: #1e40af;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border-left: 3px solid #3b82f6;
+      display: none;
+    }
+
+    .hint-box.visible {
+      display: block;
+    }
+
+    /* 標示列表 */
+    .marker-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+
+    .marker-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-panel-soft);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+
+    .marker-del {
+      border: none;
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-radius: 4px;
+      padding: 3px 7px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* 站內 Modal & Toast (取代 alert/prompt) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #ffffff;
+      border-radius: 12px;
+      max-width: 420px;
+      width: 100%;
+      padding: 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0 0 10px 0;
+    }
+
+    .modal-input {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .toast {
+      position: fixed;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(15, 23, 42, 0.92);
+      color: #fff;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 90;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+      text-align: center;
+      max-width: 90vw;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* 手機抽屜把手 */
+    .mobile-drawer-handle {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      background: var(--bg-panel-soft);
+      border-top: 1px solid var(--border);
+      cursor: pointer;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .handle-pill {
+      width: 38px;
+      height: 4px;
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+
+    /* ================= 響應式設計 (平板 & 手機) ================= */
+    @media (max-width: 1024px) {
+      :root {
+        --sidebar-w: 280px;
+      }
+      .mode-badge {
+        max-width: 140px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .brand-title {
+        font-size: 14.5px;
+      }
+      .mode-badge {
+        display: none;
+      }
+      .hdr-btn span.lbl-hide-sm {
+        display: none;
+      }
+      .app-main {
+        flex-direction: column-reverse;
+      }
+      .tool-panel {
+        width: 100%;
+        height: 44vh;
+        border-right: none;
+        border-top: 1px solid var(--border);
+      }
+      .tool-panel.collapsed {
+        height: 82px;
+      }
+      .tool-panel.collapsed .panel-body {
+        display: none;
+      }
+      .mobile-drawer-handle {
+        display: flex;
+      }
+      .viewport-wrap {
+        flex: 1;
+        height: auto;
+      }
+      .compass-widget {
+        width: 48px;
+        height: 48px;
+      }
+      .compass-dial {
+        width: 40px;
+        height: 40px;
+      }
+      .legend-card {
+        width: 215px;
+        bottom: 48px;
+      }
+      .info-bar {
+        font-size: 11px;
+        gap: 4px 10px;
+        padding: 4px 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 頂部標題列 -->
+  <header class="app-header">
+    <div class="header-left">
+      <div class="brand-icon" aria-hidden="true">🏔️</div>
+      <div class="brand-title">地理科電子沙箱</div>
+      <div class="mode-badge" id="headerModeBadge">自然地貌模式</div>
+    </div>
+    <div class="header-actions">
+      <button class="hdr-btn" id="btnHelp" title="使用說明與課堂指引">❓ <span class="lbl-hide-sm">說明</span></button>
+      <button class="hdr-btn" id="btnTeacherMode" title="切換教師示範模式">👩‍🏫 <span class="lbl-hide-sm">教師模式</span></button>
+    </div>
+  </header>
+
+  <!-- 教師模式專用工具列 -->
+  <div class="teacher-bar" id="teacherBar">
+    <div><strong>👩‍🏫 教師示範模式：</strong>已開啟課堂控制選項</div>
+    <div class="teacher-controls">
+      <button class="t-mini-btn" id="btnHideAnswers">🙈 隱藏任務提示與答案</button>
+      <button class="t-mini-btn" id="btnQuickBW">🖨️ 黑白工作紙模式</button>
+      <button class="t-mini-btn" id="btnExportPNG">📷 匯出地圖圖片</button>
+      <button class="t-mini-btn" id="btnSimPause">⏸️ 暫停模擬</button>
+      <label style="display:inline-flex;align-items:center;gap:4px;font-weight:600;">
+        速度
+        <select id="selSimSpeed" style="border-radius:4px;border:1px solid #d97706;padding:2px 4px;font-size:12px;">
+          <option value="0.25">0.25x 慢</option>
+          <option value="1" selected>1x 正常</option>
+          <option value="2">2x 快</option>
+        </select>
+      </label>
+      <button class="t-mini-btn" id="btnTeacherReset">🔄 重設目前場景</button>
+    </div>
+  </div>
+
+  <!-- 主體區域 -->
+  <main class="app-main">
+    <!-- 工具面板 -->
+    <aside class="tool-panel" id="toolPanel">
+      <div class="mobile-drawer-handle" id="mobileDrawerHandle">
+        <div class="handle-pill"></div>
+        <span id="drawerHandleText">收合工具列</span>
+      </div>
+
+      <nav class="panel-tabs" role="tablist">
+        <button class="tab-btn active" data-tab="terrain"><span class="t-ico">⛰️</span>地形</button>
+        <button class="tab-btn" data-tab="hydro"><span class="t-ico">💧</span>水文</button>
+        <button class="tab-btn" data-tab="display"><span class="t-ico">🗺️</span>顯示</button>
+        <button class="tab-btn" data-tab="markers"><span class="t-ico">📍</span>標示</button>
+        <button class="tab-btn" data-tab="tasks"><span class="t-ico">🎯</span>任務</button>
+      </nav>
+
+      <div class="panel-body">
+        <!-- 分頁 1：地形塑造工具 -->
+        <section class="tab-pane active" id="tab-terrain">
+          <div class="sec-title">地形塑造筆刷</div>
+          <div class="tool-grid">
+            <button class="tool-btn active" data-tool="raise">⬆️ 堆高／造山</button>
+            <button class="tool-btn" data-tool="lower">⬇️ 挖低／造谷</button>
+            <button class="tool-btn" data-tool="smooth">〰️ 平滑地形</button>
+            <button class="tool-btn" data-tool="flatten">➖ 鏟平地面</button>
+          </div>
+
+          <div class="sec-title">筆刷參數設定</div>
+          <div class="slider-row">
+            <div class="slider-head"><span>筆刷大小（範圍）</span><span class="slider-val" id="valBrushSize">12 格</span></div>
+            <input type="range" id="rngBrushSize" min="3" max="32" value="12" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>工具強度</span><span class="slider-val" id="valBrushStrength">55%</span></div>
+            <input type="range" id="rngBrushStrength" min="10" max="100" value="55" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>邊緣柔和度（影響衰減）</span><span class="slider-val" id="valBrushFalloff">70%</span></div>
+            <input type="range" id="rngBrushFalloff" min="10" max="100" value="70" />
+          </div>
+
+          <div class="sec-title">地形剖面圖工具</div>
+          <div class="tool-grid">
+            <button class="tool-btn" data-tool="profile" style="grid-column: span 2;">📈 繪製 A→B 地形剖面線</button>
+          </div>
+
+          <div class="sec-title">沙箱管理</div>
+          <div class="tool-grid">
+            <button class="tool-btn" id="btnResetTerrain">🔄 重設預設地形</button>
+            <button class="tool-btn danger" id="btnClearAll">🧹 清除全部</button>
+          </div>
+        </section>
+
+        <!-- 分頁 2：水文與自然現象 -->
+        <section class="tab-pane" id="tab-hydro">
+          <div class="sec-title">水文操作</div>
+          <div class="tool-grid">
+            <button class="tool-btn" data-tool="rain">🌧️ 點擊降雨</button>
+            <button class="tool-btn success" id="btnGlobalRain">⛈️ 全域降雨：關</button>
+            <button class="tool-btn danger" id="btnDrainWater" style="grid-column: span 2;">🚰 排水／清除所有積水與熔岩</button>
+          </div>
+
+          <div class="sec-title">水文參數</div>
+          <div class="slider-row">
+            <div class="slider-head"><span>降雨強度</span><span class="slider-val" id="valRainIntensity">50%</span></div>
+            <input type="range" id="rngRainIntensity" min="10" max="100" value="50" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>水流速度</span><span class="slider-val" id="valFlowSpeed">60%</span></div>
+            <input type="range" id="rngFlowSpeed" min="10" max="100" value="60" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>蒸發速度</span><span class="slider-val" id="valEvapRate">15%</span></div>
+            <input type="range" id="rngEvapRate" min="0" max="100" value="15" />
+          </div>
+
+          <div class="sec-title">特殊自然現象模式</div>
+          <div class="tool-grid">
+            <button class="tool-btn warn" data-tool="volcano">🌋 火山噴發</button>
+            <button class="tool-btn" id="btnSnowMode">❄️ 高山積雪</button>
+            <button class="tool-btn" id="btnMeltSnow" style="grid-column: span 2;">☀️ 啟動融雪（轉為融水）</button>
+          </div>
+
+          <label class="toggle-row">
+            <span>⛏️ 侵蝕模擬（水流沖刷坡道）</span>
+            <input type="checkbox" id="chkErosion" />
+          </label>
+          <label class="toggle-row">
+            <span>🏖️ 沉積模擬（低地／河口淤積）</span>
+            <input type="checkbox" id="chkDeposition" />
+          </label>
+        </section>
+
+        <!-- 分頁 3：視覺化與地圖顯示 -->
+        <section class="tab-pane" id="tab-display">
+          <div class="sec-title">地形顯示模式</div>
+          <div class="tool-grid">
+            <button class="tool-btn active" data-vismode="natural">🌿 自然地貌</button>
+            <button class="tool-btn" data-vismode="contour">〰️ 等高線模式</button>
+            <button class="tool-btn" data-vismode="hypsometric">🎨 分層設色圖</button>
+            <button class="tool-btn" data-vismode="bw">🖨️ 黑白列印</button>
+          </div>
+
+          <div class="sec-title">等高線與圖層設定</div>
+          <div class="slider-row">
+            <div class="slider-head"><span>等高線間距</span><span class="slider-val" id="valContourInt">50 米</span></div>
+            <input type="range" id="rngContourInt" min="25" max="150" step="25" value="50" />
+          </div>
+
+          <label class="toggle-row">
+            <span>顯示等高線</span>
+            <input type="checkbox" id="chkContours" checked />
+          </label>
+          <label class="toggle-row">
+            <span>顯示高度標籤 (米)</span>
+            <input type="checkbox" id="chkLabels" checked />
+          </label>
+          <label class="toggle-row">
+            <span>顯示坡度／水流方向箭頭</span>
+            <input type="checkbox" id="chkArrows" />
+          </label>
+          <label class="toggle-row">
+            <span>顯示地圖格網 (A–H, 1–8)</span>
+            <input type="checkbox" id="chkGrid" checked />
+          </label>
+          <label class="toggle-row">
+            <span>顯示集水區與分水嶺</span>
+            <input type="checkbox" id="chkWatershed" />
+          </label>
+
+          <div class="sec-title">地圖比例尺與 3D 誇張度</div>
+          <select class="select-input" id="selScale">
+            <option value="10000">比例尺 1 : 10,000（大比例尺，全幅 1.2 km）</option>
+            <option value="20000" selected>比例尺 1 : 20,000（香港常用地形圖，全幅 2.4 km）</option>
+            <option value="50000">比例尺 1 : 50,000（中比例尺，全幅 6.0 km）</option>
+            <option value="100000">比例尺 1 : 100,000（小比例尺，全幅 12.0 km）</option>
+          </select>
+
+          <div class="slider-row">
+            <div class="slider-head"><span>3D 垂直高度誇張倍數</span><span class="slider-val" id="valVertExag">1.4x</span></div>
+            <input type="range" id="rngVertExag" min="0.5" max="2.5" step="0.1" value="1.4" />
+          </div>
+        </section>
+
+        <!-- 分頁 4：地圖標示工具 -->
+        <section class="tab-pane" id="tab-markers">
+          <div class="sec-title">點擊地圖放置標示</div>
+          <div class="tool-grid">
+            <button class="tool-btn" data-marker="settlement">🏘️ 聚落</button>
+            <button class="tool-btn" data-marker="road">🛣️ 道路</button>
+            <button class="tool-btn" data-marker="river">🌊 河流</button>
+            <button class="tool-btn" data-marker="farm">🌾 農地</button>
+            <button class="tool-btn" data-marker="forest">🌲 森林</button>
+            <button class="tool-btn" data-marker="industry">🏭 工業區</button>
+            <button class="tool-btn" data-marker="school">🏫 學校</button>
+            <button class="tool-btn" data-marker="custom">🏷️ 自訂文字</button>
+          </div>
+
+          <div class="sec-title">編輯標示</div>
+          <div class="tool-grid">
+            <button class="tool-btn" data-tool="moveMarker">✋ 拖曳移動標示</button>
+            <button class="tool-btn danger" id="btnClearMarkers">🗑️ 清除全部標示</button>
+          </div>
+
+          <div class="sec-title">已放置的標示 (<span id="markerCount">0</span>)</div>
+          <div class="marker-list" id="markerList">
+            <div style="color:var(--text-muted);font-size:12px;">尚未放置標示，請選擇上方符號再點擊沙箱。</div>
+          </div>
+        </section>
+
+        <!-- 分頁 5：教學情境與任務 -->
+        <section class="tab-pane" id="tab-tasks">
+          <div class="sec-title">選擇香港中學地理教學情境</div>
+          <select class="select-input" id="selScenario">
+            <option value="contours">情境一：認識等高線與地形</option>
+            <option value="river">情境二：河流、集水區與氾濫</option>
+            <option value="farming">情境三：選擇合適的農業用地</option>
+          </select>
+          <button class="tool-btn" id="btnLoadScenario" style="width:100%;margin-bottom:10px;background:var(--primary-soft);color:var(--primary-hover);">
+            🗺️ 載入此情境預設地形
+          </button>
+
+          <div id="scenarioContainer"></div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- 右側／上方互動沙箱主畫面 -->
+    <section class="viewport-wrap">
+      <div class="canvas-stage" id="canvasStage">
+        <canvas id="webglCanvas"></canvas>
+        <canvas id="fallback2dCanvas" style="display:none;"></canvas>
+        <canvas id="overlay2dCanvas"></canvas>
+
+        <!-- 頂部懸浮視角與操作模式 -->
+        <div class="viewport-hud-top">
+          <div class="hud-pill-group">
+            <button class="hud-pill active" id="btnView3D">🧊 3D 立體</button>
+            <button class="hud-pill" id="btnView2D">🗺️ 俯視圖</button>
+            <button class="hud-pill active" id="btnInteractSculpt">✋ 操作工具</button>
+            <button class="hud-pill" id="btnInteractOrbit">🔄 旋轉視角</button>
+            <button class="hud-pill" id="btnResetCam">🎯 重置視角</button>
+          </div>
+          <!-- 動態方位指南針 -->
+          <div class="compass-widget" id="compassWidget" title="點擊回正北方">
+            <div class="compass-dial" id="compassDial">
+              <span class="compass-lbl n">北</span>
+              <span class="compass-lbl s">南</span>
+              <span class="compass-lbl e">東</span>
+              <span class="compass-lbl w">西</span>
+              <div class="compass-needle"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 懸浮圖例面板 -->
+        <div class="legend-card" id="legendCard">
+          <div class="legend-head">
+            <span>📖 地圖圖例</span>
+            <button class="legend-close" id="btnCloseLegend" title="隱藏圖例">✕</button>
+          </div>
+          <div style="font-weight:600;margin-bottom:2px;">高度分層設色（米）</div>
+          <div class="legend-ramp" id="legendRamp"></div>
+          <div class="legend-ramp-labels"><span>0m</span><span>250m</span><span>500m</span><span>750m+</span></div>
+          <div class="legend-list">
+            <div class="legend-item"><span class="legend-swatch" style="background:#334155;height:2px;"></span>主／副等高線</div>
+            <div class="legend-item"><span class="legend-swatch" style="background:#0ea5e9;"></span>水流／湖泊</div>
+            <div class="legend-item"><span class="legend-swatch" style="background:#f97316;"></span>火山熔岩</div>
+            <div class="legend-item"><span class="legend-swatch" style="background:#f8fafc;"></span>高山積雪</div>
+            <div class="legend-item"><span class="legend-swatch" style="background:#dc2626;height:3px;"></span>分水嶺</div>
+            <div class="legend-item">🏘️ 聚落 / 🏫 學校</div>
+            <div class="legend-item">🌾 農地 / 🌲 森林</div>
+            <div class="legend-item">🛣️ 道路 / 🏭 工業區</div>
+          </div>
+        </div>
+
+        <!-- 地形剖面圖面板 -->
+        <div class="profile-drawer" id="profileDrawer">
+          <div class="profile-head">
+            <span id="profileTitle">📈 地形剖面圖 (A → B)</span>
+            <button class="legend-close" id="btnCloseProfile">✕</button>
+          </div>
+          <canvas id="profileCanvas" width="760" height="160"></canvas>
+          <div id="profileStats" style="font-size:12px;color:var(--text-muted);margin-top:5px;display:flex;flex-wrap:wrap;gap:12px;"></div>
+        </div>
+
+        <!-- 底部懸浮比例尺與圖例切換 -->
+        <div class="viewport-hud-bottom">
+          <div class="scale-widget" id="scaleWidget">
+            <div id="scaleLabel">比例尺 1 : 20,000　(每段 200 米)</div>
+            <div class="scale-bar-line">
+              <div class="scale-bar-seg"></div>
+              <div class="scale-bar-seg"></div>
+              <div class="scale-bar-seg"></div>
+              <div class="scale-bar-seg"></div>
+            </div>
+          </div>
+          <div class="hud-pill-group">
+            <button class="hud-pill" id="btnToggleLegend">📖 圖例</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部即時資訊列 -->
+      <div class="info-bar" id="infoBar">
+        <div class="info-chip">工具：<strong id="infoTool">堆高／造山</strong></div>
+        <div class="info-chip">格網：<strong id="infoGrid">--</strong></div>
+        <div class="info-chip">相對高度：<strong id="infoElev">--</strong></div>
+        <div class="info-chip">坡度：<strong id="infoSlope">--</strong></div>
+        <div class="info-chip">水流狀態：<strong id="infoWater">乾燥</strong></div>
+        <div class="info-chip">集水區：<strong id="infoBasin">--</strong></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 站內自訂文字標示 Modal -->
+  <div class="modal-backdrop" id="customMarkerModal">
+    <div class="modal-box">
+      <h3 class="modal-title">🏷️ 新增自訂文字標籤</h3>
+      <input type="text" class="modal-input" id="customMarkerInput" maxlength="20" placeholder="例如：陡崖、鞍部、大帽山、水塘..." />
+      <div class="modal-actions">
+        <button class="tool-btn" id="btnCancelCustomMarker">取消</button>
+        <button class="tool-btn active" id="btnConfirmCustomMarker">確認放置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 站內說明 Modal -->
+  <div class="modal-backdrop" id="helpModal">
+    <div class="modal-box" style="max-width:520px;max-height:85vh;overflow-y:auto;">
+      <h3 class="modal-title">🏔️ 地理科電子沙箱 — 操作與教學指引</h3>
+      <div style="font-size:13px;line-height:1.6;color:var(--text-muted);">
+        <p style="margin-top:0;"><strong>1. 地形塑造：</strong>選擇「堆高／造山」、「挖低／造谷」、「平滑」或「鏟平」，以滑鼠或手指拖曳塑造地形。</p>
+        <p><strong>2. 3D 與俯視切換：</strong>可隨時切換「3D 立體」與「俯視圖」。在 3D 模式可按「旋轉視角」或以<strong>滑鼠右鍵／雙指拖曳</strong>自由旋轉及縮放。</p>
+        <p><strong>3. 水文與自然現象：</strong>於「水文」分頁點擊降雨、開啟全域降雨、火山熔岩、高山積雪與融雪，以及侵蝕與沉積模擬。</p>
+        <p><strong>4. 地圖閱讀與任務：</strong>於「顯示」調整等高線間距與集水區；於「標示」放置土地利用符號；於「任務」完成三個香港中學地理情境挑戰。</p>
+        <p><strong>5. 教師模式：</strong>可隱藏任務提示答案、一鍵切換黑白工作紙模式、匯出地圖 PNG 圖片及控制模擬速度。</p>
+      </div>
+      <div class="modal-actions" style="margin-top:12px;">
+        <button class="tool-btn active" id="btnCloseHelp">開始使用</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 輕量提示 Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =====================================================================
+         1. 核心模擬資料結構 (128 x 128 格網高度圖與水文場)
+         ===================================================================== */
+      const N = 128;              // 格網解析度 128 x 128 (共 16,384 格)
+      const SIZE = N * N;
+      const WORLD_SIZE = 100;     // 3D 世界平面邊長
+      const MAX_HEIGHT_M = 850;   // 最大模擬高度 (米)
+      const TEX_SIZE = 512;       // 動態地形貼圖解析度
+
+      const terrain = new Float32Array(SIZE);   // 地面高度 (米)
+      const water = new Float32Array(SIZE);     // 積水深度 (米)
+      const sediment = new Float32Array(SIZE);  // 懸浮泥沙量
+      const lava = new Float32Array(SIZE);      // 火山熔岩深度
+      const snow = new Float32Array(SIZE);      // 高山積雪深度
+      const flowX = new Float32Array(SIZE);     // X 方向水流速度
+      const flowY = new Float32Array(SIZE);     // Y 方向水流速度
+      const basinId = new Int16Array(SIZE);     // 所屬集水區編號
+      const isDivide = new Uint8Array(SIZE);    // 是否為分水嶺邊界
+
+      // 應用程式狀態
+      const state = {
+        activeTool: 'raise',       // raise, lower, smooth, flatten, rain, volcano, profile, placeMarker, moveMarker, pickTask
+        activeMarkerType: 'settlement',
+        visMode: 'natural',        // natural, contour, hypsometric, bw
+        viewMode: '3d',            // 3d, 2d
+        interactMode: 'sculpt',    // sculpt, orbit
+        brushSize: 12,
+        brushStrength: 0.55,
+        brushFalloff: 0.70,
+        rainIntensity: 0.50,
+        flowSpeed: 0.60,
+        evapRate: 0.15,
+        globalRain: false,
+        snowMode: false,
+        meltingSnow: false,
+        erosionOn: false,
+        depositionOn: false,
+        contourInterval: 50,
+        showContours: true,
+        showLabels: true,
+        showArrows: false,
+        showGrid: true,
+        showWatershed: false,
+        scaleDenom: 20000,
+        vertExag: 1.4,
+        simPaused: false,
+        simSpeed: 1.0,
+        teacherMode: false,
+        hideAnswers: false,
+        currentScenario: 'contours',
+        pendingCustomPos: null,
+        // 剖面圖端點 (格網座標)
+        profileA: null,
+        profileB: null,
+        // 任務互動點選狀態
+        activePickTask: null,      // { scenarioId, taskIndex }
+        taskResults: {},           // key: `${scenarioId}_${idx}` -> boolean
+        // 標示陣列: { id, type, icon, label, gx, gy }
+        markers: [],
+        draggingMarkerId: null,
+        // 滑鼠／觸控狀態
+        isPointerDown: false,
+        isRightOrOrbit: false,
+        flattenTargetH: 200,
+        hoverGX: -1,
+        hoverGY: -1,
+        // 貼圖與幾何更新旗標
+        meshDirty: true,
+        texDirty: true,
+        watershedDirty: true,
+        frameCount: 0,
+        useWebGL: false
+      };
+
+      const MARKER_META = {
+        settlement: { icon: '🏘️', name: '聚落' },
+        road:       { icon: '🛣️', name: '道路' },
+        river:      { icon: '🌊', name: '河流' },
+        farm:       { icon: '🌾', name: '農地' },
+        forest:     { icon: '🌲', name: '森林' },
+        industry:   { icon: '🏭', name: '工業區' },
+        school:     { icon: '🏫', name: '學校' },
+        custom:     { icon: '🏷️', name: '自訂標籤' }
+      };
+
+      const TOOL_NAMES = {
+        raise: '堆高／造山',
+        lower: '挖低／造谷',
+        smooth: '平滑地形',
+        flatten: '鏟平地面',
+        rain: '點擊降雨',
+        volcano: '火山噴發',
+        profile: '繪製剖面線',
+        placeMarker: '放置地圖標示',
+        moveMarker: '移動地圖標示',
+        pickTask: '任務地圖作答'
+      };
+
+      const VIS_MODE_NAMES = {
+        natural: '自然地貌模式',
+        contour: '等高線模式',
+        hypsometric: '分層設色圖模式',
+        bw: '黑白列印模式'
+      };
+
+      /* =====================================================================
+         2. 教學情境定義 (三個香港中學地理科情境)
+         ===================================================================== */
+      const SCENARIOS = {
+        contours: {
+          title: '情境一：認識等高線與地形',
+          desc: '觀察沙箱中的雙峰、鞍部、陡崖與緩坡。試切換「等高線模式」與「3D 立體」對照，並利用剖面圖觀察地勢起伏。',
+          tasks: [
+            {
+              type: 'pick',
+              title: '1. 找出地圖上的最高點（主峰）',
+              hint: '提示：尋找最內圈閉合且海拔數值最高的等高線中心（深褐／白色區域）。',
+              check: function (gx, gy) {
+                let maxH = -1, bestX = 0, bestY = 0;
+                for (let y = 2; y < N - 2; y++) {
+                  for (let x = 2; x < N - 2; x++) {
+                    const h = terrain[y * N + x];
+                    if (h > maxH) { maxH = h; bestX = x; bestY = y; }
+                  }
+                }
+                const dist = Math.hypot(gx - bestX, gy - bestY);
+                const clickedH = terrain[gy * N + gx];
+                if (dist <= 10 || clickedH >= maxH - 35) {
+                  return { ok: true, msg: `答對了！此處高度約 ${Math.round(clickedH)} 米，接近最高主峰（${Math.round(maxH)} 米）。` };
+                }
+                return { ok: false, msg: `此處高度僅 ${Math.round(clickedH)} 米，最高峰約 ${Math.round(maxH)} 米，請再尋找更高的山頂。` };
+              }
+            },
+            {
+              type: 'pick',
+              title: '2. 找出最陡峭的斜坡位置',
+              hint: '提示：等高線排列最密集的位置代表坡度最陡。',
+              check: function (gx, gy) {
+                const slopeDeg = getSlopeDeg(gx, gy);
+                if (slopeDeg >= 26) {
+                  return { ok: true, msg: `正確！此處坡度達 ${slopeDeg.toFixed(1)}°，等高線非常密集，屬於陡坡。` };
+                }
+                return { ok: false, msg: `此處坡度為 ${slopeDeg.toFixed(1)}°，仍偏平緩。請尋找等高線更密集的斜坡。` };
+              }
+            },
+            {
+              type: 'quiz',
+              title: '3. 概念檢測：地圖上等高線越密集，代表該處地勢如何？',
+              hint: '提示：等高線間距固定，水平距離越短代表高度變化越急劇。',
+              options: [
+                { text: 'A. 坡度越平緩，適合興建大型市鎮', ok: false, fb: '再想想：等高線稀疏才代表坡度平緩。' },
+                { text: 'B. 坡度越陡峭，地面起伏急劇', ok: true, fb: '正確！等高線越密集，表示在短水平距離內高度變化大，坡度越陡峭。' },
+                { text: 'C. 地勢一定低於海平面', ok: false, fb: '不對，等高線密度反映的是「坡度」，而非海拔高低。' }
+              ]
+            }
+          ]
+        },
+        river: {
+          title: '情境二：河流、集水區與氾濫',
+          desc: '中央山脊（分水嶺）將沙箱分成兩個主要集水區。請在「水文」分頁進行降雨實驗，觀察水流匯聚及低窪氾濫區。',
+          tasks: [
+            {
+              type: 'pick',
+              title: '1. 進行降雨後，點出最易積水氾濫的低窪區',
+              hint: '提示：先按「水文 → 全域降雨」數秒，觀察藍色積水最深的低平河谷或盆地。',
+              check: function (gx, gy) {
+                const idx = gy * N + gx;
+                const h = terrain[idx];
+                const w = water[idx];
+                if (w >= 4 || h <= 135) {
+                  return { ok: true, msg: `正確！此處地勢低窪（海拔 ${Math.round(h)} 米，積水深 ${w.toFixed(1)} 米），暴雨時最易氾濫。` };
+                }
+                return { ok: false, msg: `此處海拔 ${Math.round(h)} 米、積水 ${w.toFixed(1)} 米。建議先開啟「全域降雨」，再點選低地深藍色積水處。` };
+              }
+            },
+            {
+              type: 'pick',
+              title: '2. 找出分隔兩個集水區的「分水嶺」山脊',
+              hint: '提示：可於「顯示」勾選「顯示集水區與分水嶺」，點擊中央高聳的山脊線。',
+              check: function (gx, gy) {
+                const idx = gy * N + gx;
+                // 檢查附近 4 格內是否有分水嶺標記或屬於高處山脊
+                let nearDiv = false;
+                for (let dy = -3; dy <= 3; dy++) {
+                  for (let dx = -3; dx <= 3; dx++) {
+                    const nx = gx + dx, ny = gy + dy;
+                    if (nx >= 0 && nx < N && ny >= 0 && ny < N && isDivide[ny * N + nx]) {
+                      nearDiv = true;
+                    }
+                  }
+                }
+                if (nearDiv && terrain[idx] > 280) {
+                  return { ok: true, msg: `答對了！此處位於海拔 ${Math.round(terrain[idx])} 米的山脊分水嶺，降雨會向兩側不同集水區分流。` };
+                }
+                return { ok: false, msg: `此處尚未位於主要分水嶺上。提示：勾選「顯示集水區與分水嶺」查看紅色虛線山脊。` };
+              }
+            },
+            {
+              type: 'quiz',
+              title: '3. 概念檢測：當上游降下豪雨時，哪個河段最容易發生氾濫？',
+              hint: '提示：比較上游峽谷與下游沖積平原的坡度與排水速度。',
+              options: [
+                { text: 'A. 坡度陡峭的山區分水嶺', ok: false, fb: '分水嶺地勢高且坡度陡，雨水會迅速流走，不易積水。' },
+                { text: 'B. 下游地勢低平、河道寬闊的氾濫平原', ok: true, fb: '正確！下游地勢低平、水流減慢且匯聚整個集水區的徑流，最易氾濫。' },
+                { text: 'C. 山頂最高點', ok: false, fb: '山頂不會匯聚上游來水，不易發生河流氾濫。' }
+              ]
+            }
+          ]
+        },
+        farming: {
+          title: '情境三：選擇合適的農業用地',
+          desc: '地圖包含陡峭山地、河谷緩坡沖積平地與低窪沼澤。請結合地形高度、坡度與水源條件，規劃「農地」與「聚落」。',
+          tasks: [
+            {
+              type: 'markerCheck',
+              markerType: 'farm',
+              title: '1. 在合適耕作的河谷平地放置「農地」標示',
+              hint: '提示：先到「標示」分頁點選「🌾 農地」，放置在坡度平緩（< 12°）、地勢較低平（110–250米）的河谷沖積地，再按下方檢查。',
+              check: function () {
+                const farms = state.markers.filter(m => m.type === 'farm');
+                if (!farms.length) {
+                  return { ok: false, msg: '尚未放置「🌾 農地」標示！請先到「標示」分頁放置農地。' };
+                }
+                const good = farms.find(m => {
+                  const s = getSlopeDeg(Math.round(m.gx), Math.round(m.gy));
+                  const h = terrain[Math.round(m.gy) * N + Math.round(m.gx)];
+                  return s < 14 && h >= 95 && h <= 270;
+                });
+                if (good) {
+                  const s = getSlopeDeg(Math.round(good.gx), Math.round(good.gy));
+                  const h = terrain[Math.round(good.gy) * N + Math.round(good.gx)];
+                  return { ok: true, msg: `規劃優良！農地設於海拔 ${Math.round(h)} 米、坡度 ${s.toFixed(1)}° 的平緩河谷地，土層較厚且便於灌溉。` };
+                }
+                return { ok: false, msg: '目前農地位置坡度太陡或過於低窪／高寒，建議改放於平緩的河谷平地（綠色區域）。' };
+              }
+            },
+            {
+              type: 'markerCheck',
+              markerType: 'settlement',
+              title: '2. 在防洪較佳的緩坡微高地放置「聚落」標示',
+              hint: '提示：到「標示」分頁放置「🏘️ 聚落」，選擇坡度平緩（< 15°）且略高於低窪氾濫區（140–320米）的位置。',
+              check: function () {
+                const towns = state.markers.filter(m => m.type === 'settlement');
+                if (!towns.length) {
+                  return { ok: false, msg: '尚未放置「🏘️ 聚落」標示！請先到「標示」分頁放置聚落。' };
+                }
+                const good = towns.find(m => {
+                  const s = getSlopeDeg(Math.round(m.gx), Math.round(m.gy));
+                  const h = terrain[Math.round(m.gy) * N + Math.round(m.gx)];
+                  return s < 16 && h >= 135 && h <= 340;
+                });
+                if (good) {
+                  const s = getSlopeDeg(Math.round(good.gx), Math.round(good.gy));
+                  const h = terrain[Math.round(good.gy) * N + Math.round(good.gx)];
+                  return { ok: true, msg: `選址合適！聚落位於海拔 ${Math.round(h)} 米、坡度 ${s.toFixed(1)}°，既方便耕作又避開低窪水浸風險。` };
+                }
+                return { ok: false, msg: '聚落位置可能過陡或過低易受水浸，請移至地勢稍高且平緩的坡腳或台地。' };
+              }
+            },
+            {
+              type: 'quiz',
+              title: '3. 概念檢測：香港新界傳統農地（如元朗、錦田）多分布於哪類地形？',
+              hint: '提示：考慮土壤肥沃度、地勢平坦度及灌溉水源。',
+              options: [
+                { text: 'A. 海拔 700 米以上的陡峭花崗岩山峰', ok: false, fb: '高山氣溫較低、坡度陡且土層薄，不利耕作。' },
+                { text: 'B. 地勢平坦、有河流提供灌溉的沖積平原', ok: true, fb: '正確！元朗及錦田等沖積平原地勢平坦、土壤肥沃且水源充足，最適合農業發展。' },
+                { text: 'C. 海岸垂直海蝕崖頂部', ok: false, fb: '海蝕崖強風且缺乏淡水灌溉，不適合作傳統農地。' }
+              ]
+            }
+          ]
+        }
+      };
+
+      /* =====================================================================
+         3. 預設地形生成器 (針對三個教學情境)
+         ===================================================================== */
+      function generateScenarioTerrain(scenarioKey) {
+        water.fill(0);
+        sediment.fill(0);
+        lava.fill(0);
+        snow.fill(0);
+        flowX.fill(0);
+        flowY.fill(0);
+        state.profileA = null;
+        state.profileB = null;
+        hideProfileDrawer();
+
+        for (let y = 0; y < N; y++) {
+          const ny = y / (N - 1);
+          for (let x = 0; x < N; x++) {
+            const nx = x / (N - 1);
+            let h = 110;
+
+            if (scenarioKey === 'contours') {
+              // 雙峰、鞍部、陡崖、緩坡與河谷
+              const p1 = 560 * Math.exp(-((nx - 0.32) ** 2 + (ny - 0.34) ** 2) / 0.032);
+              const p2 = 430 * Math.exp(-((nx - 0.68) ** 2 + (ny - 0.36) ** 2) / 0.042);
+              // 鞍部連接
+              const saddle = 170 * Math.exp(-((nx - 0.50) ** 2 / 0.035 + (ny - 0.35) ** 2 / 0.015));
+              // 南側緩坡山咀
+              const spur = 190 * Math.exp(-((nx - 0.30) ** 2 / 0.025 + (ny - 0.68) ** 2 / 0.045));
+              // 陡崖效應 (東側急降)
+              const cliff = -120 * (0.5 + 0.5 * Math.tanh((nx - 0.75) * 13));
+              // 中南山谷
+              const valley = -95 * Math.exp(-((nx - 0.55) ** 2 / 0.012 + (ny - 0.75) ** 2 / 0.07));
+              const ripple = 14 * Math.sin(nx * 14) * Math.cos(ny * 12);
+              h = 120 + p1 + p2 + saddle + spur + cliff + valley + ripple;
+            } else if (scenarioKey === 'river') {
+              // 中央南北向分水嶺 + 東西兩大集水區與低窪氾濫平原
+              const ridgeX = 0.48 + 0.06 * Math.sin(ny * 5.0);
+              const ridge = 470 * Math.exp(-((nx - ridgeX) ** 2) / 0.018) * (0.45 + 0.65 * (1 - ny * 0.65));
+              const northPeak = 240 * Math.exp(-((nx - 0.50) ** 2 + (ny - 0.16) ** 2) / 0.025);
+              // 東西兩側次山脊
+              const westWall = 230 * Math.exp(-((nx - 0.06) ** 2) / 0.022);
+              const eastWall = 250 * Math.exp(-((nx - 0.94) ** 2) / 0.022);
+              // 兩條向南傾斜的河谷盆地
+              const valleyW = -70 * Math.exp(-((nx - 0.25) ** 2) / 0.015) * (0.3 + 0.7 * ny);
+              const valleyE = -80 * Math.exp(-((nx - 0.74) ** 2) / 0.016) * (0.3 + 0.7 * ny);
+              const slopeNS = (1 - ny) * 110;
+              h = 95 + slopeNS + ridge + northPeak + westWall + eastWall + valleyW + valleyE;
+              // 預先在下游加一點淺水展示河道
+              if (h < 125 && ny > 0.55) {
+                water[y * N + x] = Math.max(0, (125 - h) * 0.35);
+              }
+            } else {
+              // farming: 西北高山 + 中央平坦沖積平原 + 東南低窪沼澤/河口
+              const nwMtn = 540 * Math.exp(-((nx - 0.22) ** 2 + (ny - 0.22) ** 2) / 0.055);
+              const neHill = 320 * Math.exp(-((nx - 0.78) ** 2 + (ny - 0.20) ** 2) / 0.045);
+              // 中央沖積平原 (平坦，高度約 140-200m)
+              const plainGrad = (1 - ny) * 85 + (1 - nx) * 30;
+              // 河道切入
+              const riverCenter = 0.52 + 0.10 * Math.sin(ny * 4.5);
+              const riverCut = -55 * Math.exp(-((nx - riverCenter) ** 2) / 0.0045);
+              // 東南低窪沼澤
+              const swamp = -75 * Math.exp(-((nx - 0.78) ** 2 + (ny - 0.80) ** 2) / 0.035);
+              h = 115 + plainGrad + nwMtn + neHill + riverCut + swamp;
+              if (Math.abs(nx - riverCenter) < 0.035 && ny > 0.25) {
+                water[y * N + x] = 6.5;
+              }
+            }
+
+            terrain[y * N + x] = Math.max(20, Math.min(MAX_HEIGHT_M, h));
+          }
+        }
+
+        state.meshDirty = true;
+        state.texDirty = true;
+        state.watershedDirty = true;
+        computeWatersheds();
+      }
+
+      /* =====================================================================
+         4. 地形分析輔助函式 (坡度、集水區、分水嶺)
+         ===================================================================== */
+      function getCellMeters() {
+        // 全幅地圖預設視為 12 cm 紙圖尺寸 × 比例尺分母 (例 1:20,000 => 2400m)
+        const mapSpanM = 0.12 * state.scaleDenom;
+        return mapSpanM / (N - 1);
+      }
+
+      function getSlopeDeg(gx, gy) {
+        const x = Math.max(1, Math.min(N - 2, gx));
+        const y = Math.max(1, Math.min(N - 2, gy));
+        const cellM = getCellMeters();
+        const dzdx = (terrain[y * N + (x + 1)] - terrain[y * N + (x - 1)]) / (2 * cellM);
+        const dzdy = (terrain[(y + 1) * N + x] - terrain[(y - 1) * N + x]) / (2 * cellM);
+        const grad = Math.hypot(dzdx, dzdy);
+        return Math.atan(grad) * (180 / Math.PI);
+      }
+
+      // 使用 D8 最陡下降法計算每個格子的所屬集水區與分水嶺
+      function computeWatersheds() {
+        const nextCell = new Int32Array(SIZE);
+        const dirs = [-1, 1, -N, N, -N - 1, -N + 1, N - 1, N + 1];
+        const dists = [1, 1, 1, 1, 1.414, 1.414, 1.414, 1.414];
+
+        for (let y = 0; y < N; y++) {
+          for (let x = 0; x < N; x++) {
+            const idx = y * N + x;
+            if (x === 0 || x === N - 1 || y === 0 || y === N - 1) {
+              nextCell[idx] = -1;
+              continue;
+            }
+            const h0 = terrain[idx];
+            let bestSlope = 0;
+            let bestNext = -1;
+            for (let d = 0; d < 8; d++) {
+              const ni = idx + dirs[d];
+              const s = (h0 - terrain[ni]) / dists[d];
+              if (s > bestSlope) {
+                bestSlope = s;
+                bestNext = ni;
+              }
+            }
+            nextCell[idx] = bestNext;
+          }
+        }
+
+        // 將相近的出水口／局部最低點合併為數個主要集水區 ID
+        basinId.fill(0);
+        let nextBasin = 1;
+        const sinkMap = new Map();
+
+        for (let i = 0; i < SIZE; i++) {
+          if (basinId[i] !== 0) continue;
+          let cur = i;
+          let steps = 0;
+          const path = [];
+          while (cur !== -1 && basinId[cur] === 0 && steps < 256) {
+            path.push(cur);
+            cur = nextCell[cur];
+            steps++;
+          }
+          let bid = 0;
+          if (cur !== -1 && basinId[cur] !== 0) {
+            bid = basinId[cur];
+          } else {
+            // 依終點區域粗分為主要集水區 (8x8 區塊聚合，避免過多碎片)
+            const endCell = path[path.length - 1];
+            const ex = Math.floor((endCell % N) / 22);
+            const ey = Math.floor(Math.floor(endCell / N) / 22);
+            const key = `${ex}_${ey}`;
+            if (!sinkMap.has(key)) {
+              sinkMap.set(key, nextBasin++);
+            }
+            bid = sinkMap.get(key);
+          }
+          for (let k = 0; k < path.length; k++) {
+            basinId[path[k]] = bid;
+          }
+        }
+
+        // 偵測分水嶺：相鄰格屬於不同集水區且高度較高處
+        isDivide.fill(0);
+        for (let y = 1; y < N - 1; y++) {
+          for (let x = 1; x < N - 1; x++) {
+            const idx = y * N + x;
+            const b = basinId[idx];
+            if (b !== basinId[idx + 1] || b !== basinId[idx + N]) {
+              isDivide[idx] = 1;
+            }
+          }
+        }
+        state.watershedDirty = false;
+      }
+
+      /* =====================================================================
+         5. 水文、火山、融雪、侵蝕與沉積即時模擬引擎
+         ===================================================================== */
+      const deltaWater = new Float32Array(SIZE);
+      const deltaLava = new Float32Array(SIZE);
+
+      function stepSimulation() {
+        if (state.simPaused) return;
+
+        const dt = 0.25 * state.simSpeed;
+        const speedFactor = 0.08 + state.flowSpeed * 0.24;
+        const evap = state.evapRate * 0.018 * dt;
+        let changed = false;
+
+        // 1. 全域降雨
+        if (state.globalRain) {
+          const rainAdd = state.rainIntensity * 0.28 * dt;
+          for (let i = 0; i < SIZE; i++) {
+            water[i] += rainAdd;
+          }
+          changed = true;
+        }
+
+        // 2. 高山積雪與融雪
+        if (state.snowMode) {
+          for (let i = 0; i < SIZE; i++) {
+            if (terrain[i] > 480) {
+              snow[i] = Math.min(25, snow[i] + 0.12 * dt);
+              changed = true;
+            }
+          }
+        }
+        if (state.meltingSnow) {
+          let anySnow = false;
+          for (let i = 0; i < SIZE; i++) {
+            if (snow[i] > 0.02) {
+              const melt = Math.min(snow[i], 0.35 * dt);
+              snow[i] -= melt;
+              water[i] += melt * 1.1;
+              anySnow = true;
+              changed = true;
+            }
+          }
+          if (!anySnow) {
+            state.meltingSnow = false;
+            document.getElementById('btnMeltSnow').classList.remove('active');
+          }
+        }
+
+        // 3. 淺水高度差驅動流動 (穩定守恆型虛擬管道法)
+        deltaWater.fill(0);
+        flowX.fill(0);
+        flowY.fill(0);
+
+        for (let y = 1; y < N - 1; y++) {
+          const row = y * N;
+          for (let x = 1; x < N - 1; x++) {
+            const i = row + x;
+            const w = water[i];
+            if (w <= 0.005) continue;
+
+            const h = terrain[i] + w;
+            const hL = terrain[i - 1] + water[i - 1];
+            const hR = terrain[i + 1] + water[i + 1];
+            const hU = terrain[i - N] + water[i - N];
+            const hD = terrain[i + N] + water[i + N];
+
+            const dL = Math.max(0, h - hL);
+            const dR = Math.max(0, h - hR);
+            const dU = Math.max(0, h - hU);
+            const dD = Math.max(0, h - hD);
+            const totalD = dL + dR + dU + dD;
+
+            if (totalD > 0.001) {
+              // 每次最多流出自身水量的一定比例，避免數值震盪
+              const maxOut = Math.min(w * 0.45, totalD * speedFactor * dt);
+              const k = maxOut / totalD;
+              const fL = dL * k, fR = dR * k, fU = dU * k, fD = dD * k;
+
+              deltaWater[i] -= (fL + fR + fU + fD);
+              deltaWater[i - 1] += fL;
+              deltaWater[i + 1] += fR;
+              deltaWater[i - N] += fU;
+              deltaWater[i + N] += fD;
+
+              flowX[i] = fR - fL;
+              flowY[i] = fD - fU;
+              changed = true;
+            }
+          }
+        }
+
+        // 4. 套用水量更新、邊界排水、蒸發、侵蝕與沉積
+        let terrainChanged = false;
+        for (let y = 0; y < N; y++) {
+          const row = y * N;
+          for (let x = 0; x < N; x++) {
+            const i = row + x;
+            let nw = water[i] + deltaWater[i];
+            if (nw > 0) {
+              // 邊界自然外流
+              if (x === 0 || x === N - 1 || y === 0 || y === N - 1) {
+                nw *= 0.65;
+              }
+              nw = Math.max(0, nw - evap);
+              if (nw < 0.004) nw = 0;
+              water[i] = nw;
+              changed = true;
+
+              // 侵蝕與沉積模擬
+              if (state.erosionOn || state.depositionOn) {
+                const vel = Math.hypot(flowX[i], flowY[i]);
+                if (state.erosionOn && vel > 0.08 && terrain[i] > 25) {
+                  const er = Math.min(0.45 * dt, vel * 0.35);
+                  terrain[i] -= er;
+                  sediment[i] += er;
+                  terrainChanged = true;
+                } else if (state.depositionOn && sediment[i] > 0.005 && vel < 0.06) {
+                  const dep = Math.min(sediment[i], 0.25 * dt);
+                  terrain[i] += dep;
+                  sediment[i] -= dep;
+                  terrainChanged = true;
+                }
+                // 泥沙隨水流微幅向下游輸送
+                if (sediment[i] > 0.005 && x > 1 && x < N - 2 && y > 1 && y < N - 2) {
+                  const tx = x + (flowX[i] > 0.02 ? 1 : (flowX[i] < -0.02 ? -1 : 0));
+                  const ty = y + (flowY[i] > 0.02 ? 1 : (flowY[i] < -0.02 ? -1 : 0));
+                  if (tx !== x || ty !== y) {
+                    const moveS = sediment[i] * 0.25;
+                    sediment[i] -= moveS;
+                    sediment[ty * N + tx] += moveS;
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // 5. 火山熔岩流動（較水黏稠，冷卻後凝結增高地形）
+        let hasLava = false;
+        deltaLava.fill(0);
+        for (let y = 1; y < N - 1; y++) {
+          const row = y * N;
+          for (let x = 1; x < N - 1; x++) {
+            const i = row + x;
+            const lv = lava[i];
+            if (lv <= 0.02) continue;
+            hasLava = true;
+            const h = terrain[i] + lv;
+            const dL = Math.max(0, h - (terrain[i - 1] + lava[i - 1]));
+            const dR = Math.max(0, h - (terrain[i + 1] + lava[i + 1]));
+            const dU = Math.max(0, h - (terrain[i - N] + lava[i - N]));
+            const dD = Math.max(0, h - (terrain[i + N] + lava[i + N]));
+            const totalD = dL + dR + dU + dD;
+            if (totalD > 0.2) {
+              const out = Math.min(lv * 0.22, totalD * 0.06 * dt);
+              const k = out / totalD;
+              deltaLava[i] -= out;
+              deltaLava[i - 1] += dL * k;
+              deltaLava[i + 1] += dR * k;
+              deltaLava[i - N] += dU * k;
+              deltaLava[i + N] += dD * k;
+            }
+          }
+        }
+        if (hasLava) {
+          for (let i = 0; i < SIZE; i++) {
+            let nl = lava[i] + deltaLava[i];
+            if (nl > 0.02) {
+              // 緩慢冷卻凝固成火山岩
+              const cool = Math.min(nl, 0.015 * dt);
+              nl -= cool;
+              terrain[i] = Math.min(MAX_HEIGHT_M, terrain[i] + cool * 0.7);
+              lava[i] = nl;
+              terrainChanged = true;
+              changed = true;
+            } else {
+              lava[i] = 0;
+            }
+          }
+        }
+
+        if (changed) state.texDirty = true;
+        if (terrainChanged) {
+          state.meshDirty = true;
+          if (state.frameCount % 30 === 0) state.watershedDirty = true;
+        }
+      }
+
+      /* =====================================================================
+         6. 動態地形貼圖與等高線繪製 (自然／等高線／分層設色／黑白)
+         ===================================================================== */
+      const texCanvas = document.createElement('canvas');
+      texCanvas.width = TEX_SIZE;
+      texCanvas.height = TEX_SIZE;
+      const texCtx = texCanvas.getContext('2d');
+      const imgData = texCtx.createImageData(TEX_SIZE, TEX_SIZE);
+
+      // 集水區柔和配色表
+      const BASIN_COLORS = [
+        [239, 68, 68], [59, 130, 246], [16, 185, 129], [245, 158, 11],
+        [139, 92, 246], [236, 72, 153], [20, 184, 166], [132, 204, 22]
+      ];
+
+      function sampleBilinear(arr, fx, fy) {
+        const x0 = Math.max(0, Math.min(N - 2, Math.floor(fx)));
+        const y0 = Math.max(0, Math.min(N - 2, Math.floor(fy)));
+        const tx = fx - x0;
+        const ty = fy - y0;
+        const i00 = y0 * N + x0;
+        const v0 = arr[i00] * (1 - tx) + arr[i00 + 1] * tx;
+        const v1 = arr[i00 + N] * (1 - tx) + arr[i00 + N + 1] * tx;
+        return v0 * (1 - ty) + v1 * ty;
+      }
+
+      function getElevationColor(h, mode) {
+        const t = Math.max(0, Math.min(1, (h - 40) / 700));
+        if (mode === 'bw') {
+          // 黑白工作紙模式：明亮淺灰至深灰，方便列印辨識等高線
+          const v = Math.round(245 - t * 95);
+          return [v, v, v];
+        }
+        if (mode === 'contour') {
+          // 等高線模式：柔和米白紙張底色
+          const v = Math.round(248 - t * 24);
+          return [v, Math.round(244 - t * 26), Math.round(232 - t * 30)];
+        }
+        if (mode === 'hypsometric') {
+          // 香港地理教科書經典分層設色圖 (清晰分段)
+          if (h < 100) return [56, 161, 105];
+          if (h < 200) return [126, 200, 110];
+          if (h < 300) return [225, 228, 130];
+          if (h < 400) return [244, 192, 104];
+          if (h < 500) return [224, 138, 82];
+          if (h < 600) return [178, 102, 74];
+          if (h < 700) return [148, 118, 132];
+          return [238, 236, 245];
+        }
+        // 自然地貌模式 (平滑漸層)
+        const stops = [
+          [0.00, 74, 148, 92],
+          [0.18, 112, 174, 98],
+          [0.38, 176, 186, 114],
+          [0.58, 182, 144, 96],
+          [0.76, 142, 112, 92],
+          [0.90, 156, 152, 150],
+          [1.00, 238, 242, 246]
+        ];
+        for (let k = 0; k < stops.length - 1; k++) {
+          if (t <= stops[k + 1][0]) {
+            const f = (t - stops[k][0]) / (stops[k + 1][0] - stops[k][0]);
+            return [
+              stops[k][1] + (stops[k + 1][1] - stops[k][1]) * f,
+              stops[k][2] + (stops[k + 1][2] - stops[k][2]) * f,
+              stops[k][3] + (stops[k + 1][3] - stops[k][3]) * f
+            ];
+          }
+        }
+        return [238, 242, 246];
+      }
+
+      function updateTerrainTexture() {
+        const data = imgData.data;
+        const mode = state.visMode;
+        const cint = state.contourInterval;
+        const showC = state.showContours;
+        const showWS = state.showWatershed;
+        const scale = (N - 1) / (TEX_SIZE - 1);
+
+        for (let py = 0; py < TEX_SIZE; py++) {
+          const fy = py * scale;
+          const gy = Math.min(N - 1, Math.round(fy));
+          for (let px = 0; px < TEX_SIZE; px++) {
+            const fx = px * scale;
+            const gx = Math.min(N - 1, Math.round(fx));
+            const h = sampleBilinear(terrain, fx, fy);
+            const w = sampleBilinear(water, fx, fy);
+            const lv = sampleBilinear(lava, fx, fy);
+            const sn = sampleBilinear(snow, fx, fy);
+
+            let [r, g, b] = getElevationColor(h, mode);
+
+            // 簡易山體陰影 (Hillshade) 增強立體感 (黑白與等高線模式降低陰影強度)
+            if (gx > 0 && gx < N - 1 && gy > 0 && gy < N - 1) {
+              const dx = terrain[gy * N + gx + 1] - terrain[gy * N + gx - 1];
+              const dy = terrain[(gy + 1) * N + gx] - terrain[(gy - 1) * N + gx];
+              const shade = Math.max(-0.28, Math.min(0.24, (-dx - dy) * 0.006));
+              const factor = (mode === 'bw' || mode === 'contour') ? 0.35 : 1.0;
+              r *= (1 + shade * factor);
+              g *= (1 + shade * factor);
+              b *= (1 + shade * factor);
+            }
+
+            // 集水區著色與分水嶺紅線
+            if (showWS) {
+              const bid = basinId[gy * N + gx];
+              const bc = BASIN_COLORS[bid % BASIN_COLORS.length];
+              r = r * 0.78 + bc[0] * 0.22;
+              g = g * 0.78 + bc[1] * 0.22;
+              b = b * 0.78 + bc[2] * 0.22;
+              if (isDivide[gy * N + gx] && ((px + py) % 8 < 5)) {
+                r = 220; g = 38; b = 38;
+              }
+            }
+
+            // 高山積雪疊加
+            if (sn > 0.2) {
+              const sa = Math.min(0.92, sn / 8);
+              r = r * (1 - sa) + 245 * sa;
+              g = g * (1 - sa) + 250 * sa;
+              b = b * (1 - sa) + 255 * sa;
+            }
+
+            // 積水與河流疊加 (半透明清晰藍色，保留下方等高線可見度)
+            if (w > 0.15) {
+              const wa = Math.min(0.76, 0.28 + Math.log1p(w) * 0.22);
+              const wr = mode === 'bw' ? 140 : Math.max(8, 38 - w * 1.2);
+              const wg = mode === 'bw' ? 140 : Math.max(85, 168 - w * 3.0);
+              const wb = mode === 'bw' ? 140 : Math.max(175, 240 - w * 1.5);
+              r = r * (1 - wa) + wr * wa;
+              g = g * (1 - wa) + wg * wa;
+              b = b * (1 - wa) + wb * wa;
+            }
+
+            // 火山熔岩疊加 (橘紅發光效果)
+            if (lv > 0.1) {
+              const la = Math.min(0.95, 0.45 + lv * 0.2);
+              const hot = Math.min(1, lv / 4);
+              r = r * (1 - la) + 255 * la;
+              g = g * (1 - la) + (70 + hot * 120) * la;
+              b = b * (1 - la) + (15 + hot * 25) * la;
+            }
+
+            // 即時等高線繪製 (計算高度跨過等高線間距的邊界)
+            if (showC && px < TEX_SIZE - 1 && py < TEX_SIZE - 1) {
+              const hR = sampleBilinear(terrain, (px + 1) * scale, fy);
+              const hD = sampleBilinear(terrain, fx, (py + 1) * scale);
+              const b0 = Math.floor(h / cint);
+              const bR = Math.floor(hR / cint);
+              const bD = Math.floor(hD / cint);
+              if (b0 !== bR || b0 !== bD) {
+                const lineVal = Math.max(b0, bR, bD) * cint;
+                const isMajor = (lineVal % (cint * 2) === 0);
+                const ca = isMajor ? 0.85 : 0.48;
+                const cr = mode === 'bw' ? 15 : 42;
+                const cg = mode === 'bw' ? 15 : 34;
+                const cb = mode === 'bw' ? 15 : 28;
+                r = r * (1 - ca) + cr * ca;
+                g = g * (1 - ca) + cg * ca;
+                b = b * (1 - ca) + cb * ca;
+              }
+            }
+
+            const pIdx = (py * TEX_SIZE + px) * 4;
+            data[pIdx]     = Math.max(0, Math.min(255, r));
+            data[pIdx + 1] = Math.max(0, Math.min(255, g));
+            data[pIdx + 2] = Math.max(0, Math.min(255, b));
+            data[pIdx + 3] = 255;
+          }
+        }
+
+        texCtx.putImageData(imgData, 0, 0);
+
+        // 在貼圖上繪製座標格網 (A–H, 1–8)
+        if (state.showGrid) {
+          texCtx.strokeStyle = mode === 'bw' ? 'rgba(0,0,0,0.32)' : 'rgba(15,23,42,0.26)';
+          texCtx.lineWidth = 1;
+          const step = TEX_SIZE / 8;
+          for (let i = 1; i < 8; i++) {
+            const p = i * step;
+            texCtx.beginPath(); texCtx.moveTo(p, 0); texCtx.lineTo(p, TEX_SIZE); texCtx.stroke();
+            texCtx.beginPath(); texCtx.moveTo(0, p); texCtx.lineTo(TEX_SIZE, p); texCtx.stroke();
+          }
+          texCtx.fillStyle = mode === 'bw' ? '#0f172a' : 'rgba(15,23,42,0.75)';
+          texCtx.font = 'bold 12px sans-serif';
+          const cols = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+          for (let i = 0; i < 8; i++) {
+            texCtx.fillText(cols[i], i * step + 5, 14);
+            texCtx.fillText(String(i + 1), 4, i * step + 28);
+          }
+        }
+
+        // 在貼圖上繪製坡度／水流方向箭頭
+        if (state.showArrows) {
+          texCtx.strokeStyle = mode === 'bw' ? 'rgba(15,23,42,0.7)' : 'rgba(255,255,255,0.85)';
+          texCtx.lineWidth = 1.5;
+          const stepG = 8;
+          for (let gy = 4; gy < N - 4; gy += stepG) {
+            for (let gx = 4; gx < N - 4; gx += stepG) {
+              const i = gy * N + gx;
+              let vx = flowX[i] * 25;
+              let vy = flowY[i] * 25;
+              if (Math.hypot(vx, vy) < 0.2) {
+                // 若無明顯水流，顯示地形最陡下坡方向
+                vx = (terrain[i - 1] - terrain[i + 1]) * 0.4;
+                vy = (terrain[i - N] - terrain[i + N]) * 0.4;
+              }
+              const mag = Math.hypot(vx, vy);
+              if (mag < 1.2) continue;
+              const len = Math.min(16, 6 + mag * 0.4);
+              const ang = Math.atan2(vy, vx);
+              const cx = (gx / (N - 1)) * TEX_SIZE;
+              const cy = (gy / (N - 1)) * TEX_SIZE;
+              const ex = cx + Math.cos(ang) * len;
+              const ey = cy + Math.sin(ang) * len;
+              texCtx.beginPath();
+              texCtx.moveTo(cx, cy);
+              texCtx.lineTo(ex, ey);
+              texCtx.lineTo(ex - Math.cos(ang - 0.5) * 4.5, ey - Math.sin(ang - 0.5) * 4.5);
+              texCtx.moveTo(ex, ey);
+              texCtx.lineTo(ex - Math.cos(ang + 0.5) * 4.5, ey - Math.sin(ang + 0.5) * 4.5);
+              texCtx.stroke();
+            }
+          }
+        }
+
+        // 在貼圖上繪製高度標籤 (定期採樣點，避免重疊)
+        if (state.showLabels) {
+          texCtx.font = 'bold 11px sans-serif';
+          texCtx.textAlign = 'center';
+          texCtx.textBaseline = 'middle';
+          for (let gy = 14; gy < N - 12; gy += 22) {
+            for (let gx = 14; gx < N - 12; gx += 22) {
+              const h = Math.round(terrain[gy * N + gx] / 10) * 10;
+              const cx = (gx / (N - 1)) * TEX_SIZE;
+              const cy = (gy / (N - 1)) * TEX_SIZE;
+              texCtx.fillStyle = 'rgba(255,255,255,0.75)';
+              texCtx.fillRect(cx - 17, cy - 7, 34, 14);
+              texCtx.fillStyle = '#0f172a';
+              texCtx.fillText(`${h}m`, cx, cy);
+            }
+          }
+          texCtx.textAlign = 'left';
+        }
+
+        if (state.useWebGL && threeTex) {
+          threeTex.needsUpdate = true;
+        }
+        state.texDirty = false;
+      }
+
+      /* =====================================================================
+         7. Three.js WebGL 3D 渲染器與 2D Canvas 備援渲染器
+         ===================================================================== */
+      const stageEl = document.getElementById('canvasStage');
+      const webglCanvas = document.getElementById('webglCanvas');
+      const fallback2dCanvas = document.getElementById('fallback2dCanvas');
+      const overlay2dCanvas = document.getElementById('overlay2dCanvas');
+      const overlayCtx = overlay2dCanvas.getContext('2d');
+      const fallbackCtx = fallback2dCanvas.getContext('2d');
+
+      let renderer, scene, camera, terrainGeo, terrainMesh, threeTex, raycaster, boxSides;
+      // 軌道相機球面參數
+      const camSpherical = {
+        theta: 0.0,       // 水平方位角 (0 = 北方朝上)
+        phi: 0.85,        // 俯仰角 (0.01 = 俯視, ~1.25 = 低角立體)
+        radius: 132,      // 距離
+        targetX: 0,
+        targetZ: 0
+      };
+
+      function initRenderer() {
+        try {
+          if (typeof THREE === 'undefined') throw new Error('Three.js 未載入');
+          renderer = new THREE.WebGLRenderer({ canvas: webglCanvas, antialias: true, preserveDrawingBuffer: true });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.setClearColor(0x0f172a, 1);
+
+          scene = new THREE.Scene();
+          camera = new THREE.PerspectiveCamera(42, 1, 1, 1000);
+          raycaster = new THREE.Raycaster();
+
+          // 柔和環境光與方向光
+          const amb = new THREE.AmbientLight(0xffffff, 0.72);
+          scene.add(amb);
+          const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.48);
+          dirLight.position.set(60, 120, 50);
+          scene.add(dirLight);
+
+          // 建立 128 x 128 地形網格
+          terrainGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, N - 1, N - 1);
+          terrainGeo.rotateX(-Math.PI / 2);
+
+          threeTex = new THREE.CanvasTexture(texCanvas);
+          threeTex.minFilter = THREE.LinearFilter;
+          threeTex.magFilter = THREE.LinearFilter;
+
+          const terrainMat = new THREE.MeshLambertMaterial({
+            map: threeTex,
+            side: THREE.DoubleSide
+          });
+          terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+          scene.add(terrainMesh);
+
+          // 沙箱底座框線 (讓 3D 沙箱看起來像真實實體沙箱)
+          const baseGeo = new THREE.BoxGeometry(WORLD_SIZE + 1.5, 4, WORLD_SIZE + 1.5);
+          const baseMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+          boxSides = new THREE.Mesh(baseGeo, baseMat);
+          boxSides.position.y = -2.2;
+          scene.add(boxSides);
+
+          state.useWebGL = true;
+        } catch (err) {
+          // 自動降級至 HTML5 2D Canvas，確保低階或離線裝置仍可流暢操作
+          state.useWebGL = false;
+          webglCanvas.style.display = 'none';
+          fallback2dCanvas.style.display = 'block';
+          state.viewMode = '2d';
+        }
+        handleResize();
+        updateCamera();
+      }
+
+      function updateTerrainMesh() {
+        if (!state.useWebGL || !terrainGeo) return;
+        const pos = terrainGeo.attributes.position;
+        const hScale = 0.032 * state.vertExag;
+        for (let i = 0; i < SIZE; i++) {
+          const totalH = terrain[i] + water[i] * 0.8 + lava[i] * 0.8 + snow[i] * 0.3;
+          pos.setY(i, totalH * hScale);
+        }
+        pos.needsUpdate = true;
+        terrainGeo.computeVertexNormals();
+        state.meshDirty = false;
+      }
+
+      function updateCamera() {
+        if (!state.useWebGL || !camera) return;
+        const phi = Math.max(0.02, Math.min(1.38, camSpherical.phi));
+        const r = Math.max(45, Math.min(260, camSpherical.radius));
+        const sinP = Math.sin(phi);
+        camera.position.set(
+          camSpherical.targetX + r * sinP * Math.sin(camSpherical.theta),
+          r * Math.cos(phi),
+          camSpherical.targetZ + r * sinP * Math.cos(camSpherical.theta)
+        );
+        camera.lookAt(camSpherical.targetX, 4, camSpherical.targetZ);
+
+        // 同步旋轉指南針角度
+        const deg = (camSpherical.theta * 180) / Math.PI;
+        document.getElementById('compassDial').style.transform = `rotate(${deg.toFixed(1)}deg)`;
+      }
+
+      function handleResize() {
+        const rect = stageEl.getBoundingClientRect();
+        const w = Math.max(100, Math.floor(rect.width));
+        const h = Math.max(100, Math.floor(rect.height));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        overlay2dCanvas.width = w * dpr;
+        overlay2dCanvas.height = h * dpr;
+        overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        if (state.useWebGL && renderer) {
+          renderer.setSize(w, h, false);
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+        } else {
+          fallback2dCanvas.width = w * dpr;
+          fallback2dCanvas.height = h * dpr;
+          fallbackCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+      }
+
+      // 將格網座標 (gx, gy) 投影為螢幕座標 (sx, sy)
+      function gridToScreen(gx, gy) {
+        const rect = stageEl.getBoundingClientRect();
+        if (state.useWebGL && camera) {
+          const wx = (gx / (N - 1) - 0.5) * WORLD_SIZE;
+          const wz = (gy / (N - 1) - 0.5) * WORLD_SIZE;
+          const idx = Math.max(0, Math.min(N - 1, Math.round(gy))) * N + Math.max(0, Math.min(N - 1, Math.round(gx)));
+          const wy = (terrain[idx] + water[idx] * 0.8) * 0.032 * state.vertExag + 0.8;
+          const v = new THREE.Vector3(wx, wy, wz);
+          v.project(camera);
+          return {
+            x: (v.x * 0.5 + 0.5) * rect.width,
+            y: (-v.y * 0.5 + 0.5) * rect.height,
+            visible: v.z < 1
+          };
+        } else {
+          const size = Math.min(rect.width, rect.height) - 24;
+          const ox = (rect.width - size) * 0.5;
+          const oy = (rect.height - size) * 0.5;
+          return {
+            x: ox + (gx / (N - 1)) * size,
+            y: oy + (gy / (N - 1)) * size,
+            visible: true
+          };
+        }
+      }
+
+      // 將螢幕座標 (clientX, clientY) 反推回格網座標 (gx, gy)
+      function screenToGrid(clientX, clientY) {
+        const rect = stageEl.getBoundingClientRect();
+        const sx = clientX - rect.left;
+        const sy = clientY - rect.top;
+
+        if (state.useWebGL && camera && terrainMesh) {
+          const ndcX = (sx / rect.width) * 2 - 1;
+          const ndcY = -(sy / rect.height) * 2 + 1;
+          raycaster.setFromCamera({ x: ndcX, y: ndcY }, camera);
+          const hits = raycaster.intersectObject(terrainMesh);
+          if (hits.length > 0) {
+            const p = hits[0].point;
+            const gx = ((p.x / WORLD_SIZE) + 0.5) * (N - 1);
+            const gy = ((p.z / WORLD_SIZE) + 0.5) * (N - 1);
+            return {
+              gx: Math.max(0, Math.min(N - 1, gx)),
+              gy: Math.max(0, Math.min(N - 1, gy))
+            };
+          }
+          return null;
+        } else {
+          const size = Math.min(rect.width, rect.height) - 24;
+          const ox = (rect.width - size) * 0.5;
+          const oy = (rect.height - size) * 0.5;
+          const gx = ((sx - ox) / size) * (N - 1);
+          const gy = ((sy - oy) / size) * (N - 1);
+          if (gx < 0 || gx > N - 1 || gy < 0 || gy > N - 1) return null;
+          return { gx, gy };
+        }
+      }
+
+      /* =====================================================================
+         8. 2D 覆蓋層繪製 (筆刷預覽圈、地圖標示、剖面線 A-B)
+         ===================================================================== */
+      function drawOverlay2D() {
+        const rect = stageEl.getBoundingClientRect();
+        overlayCtx.clearRect(0, 0, rect.width, rect.height);
+
+        // 若處於 2D 備援模式，先繪製沙箱底圖
+        if (!state.useWebGL) {
+          fallbackCtx.fillStyle = '#0f172a';
+          fallbackCtx.fillRect(0, 0, rect.width, rect.height);
+          const size = Math.min(rect.width, rect.height) - 24;
+          const ox = (rect.width - size) * 0.5;
+          const oy = (rect.height - size) * 0.5;
+          fallbackCtx.drawImage(texCanvas, ox, oy, size, size);
+        }
+
+        // 1. 繪製剖面線 A → B
+        if (state.profileA) {
+          const pA = gridToScreen(state.profileA.gx, state.profileA.gy);
+          if (state.profileB) {
+            const pB = gridToScreen(state.profileB.gx, state.profileB.gy);
+            overlayCtx.strokeStyle = '#ef4444';
+            overlayCtx.lineWidth = 3;
+            overlayCtx.setLineDash([7, 5]);
+            overlayCtx.beginPath();
+            overlayCtx.moveTo(pA.x, pA.y);
+            overlayCtx.lineTo(pB.x, pB.y);
+            overlayCtx.stroke();
+            overlayCtx.setLineDash([]);
+            drawPointBadge(pB.x, pB.y, 'B', '#ef4444');
+          }
+          drawPointBadge(pA.x, pA.y, 'A', '#ef4444');
+        }
+
+        // 2. 繪製地圖標示符號
+        for (let i = 0; i < state.markers.length; i++) {
+          const m = state.markers[i];
+          const p = gridToScreen(m.gx, m.gy);
+          if (!p.visible) continue;
+          overlayCtx.save();
+          overlayCtx.font = '20px sans-serif';
+          overlayCtx.textAlign = 'center';
+          overlayCtx.textBaseline = 'middle';
+          overlayCtx.shadowColor = 'rgba(0,0,0,0.5)';
+          overlayCtx.shadowBlur = 4;
+          overlayCtx.fillText(m.icon, p.x, p.y - 6);
+          overlayCtx.shadowBlur = 0;
+          overlayCtx.font = 'bold 11.5px sans-serif';
+          const tw = overlayCtx.measureText(m.label).width + 10;
+          overlayCtx.fillStyle = 'rgba(15,23,42,0.82)';
+          overlayCtx.fillRect(p.x - tw / 2, p.y + 7, tw, 17);
+          overlayCtx.fillStyle = '#ffffff';
+          overlayCtx.fillText(m.label, p.x, p.y + 15.5);
+          overlayCtx.restore();
+        }
+
+        // 3. 繪製滑鼠筆刷範圍預覽
+        if (state.hoverGX >= 0 && state.interactMode === 'sculpt' &&
+            ['raise', 'lower', 'smooth', 'flatten', 'rain', 'volcano'].includes(state.activeTool)) {
+          const pc = gridToScreen(state.hoverGX, state.hoverGY);
+          const pe = gridToScreen(Math.min(N - 1, state.hoverGX + state.brushSize), state.hoverGY);
+          const radPx = Math.max(8, Math.hypot(pe.x - pc.x, pe.y - pc.y));
+          overlayCtx.beginPath();
+          overlayCtx.arc(pc.x, pc.y, radPx, 0, Math.PI * 2);
+          overlayCtx.strokeStyle = state.activeTool === 'volcano' ? '#f97316' :
+                                   state.activeTool === 'rain' ? '#38bdf8' : '#facc15';
+          overlayCtx.lineWidth = 2;
+          overlayCtx.stroke();
+        }
+      }
+
+      function drawPointBadge(x, y, text, bg) {
+        overlayCtx.beginPath();
+        overlayCtx.arc(x, y, 11, 0, Math.PI * 2);
+        overlayCtx.fillStyle = bg;
+        overlayCtx.fill();
+        overlayCtx.strokeStyle = '#fff';
+        overlayCtx.lineWidth = 2;
+        overlayCtx.stroke();
+        overlayCtx.fillStyle = '#fff';
+        overlayCtx.font = 'bold 12px sans-serif';
+        overlayCtx.textAlign = 'center';
+        overlayCtx.textBaseline = 'middle';
+        overlayCtx.fillText(text, x, y);
+      }
+
+      /* =====================================================================
+         9. 地形塑造、降雨、熔岩與標示互動
+         ===================================================================== */
+      function applyBrushAt(gx, gy) {
+        const r = state.brushSize;
+        const r2 = r * r;
+        const cx = Math.round(gx);
+        const cy = Math.round(gy);
+        const tool = state.activeTool;
+        const strength = state.brushStrength;
+        const falloffExp = 0.6 + (1 - state.brushFalloff) * 2.4;
+
+        const minX = Math.max(0, cx - r);
+        const maxX = Math.min(N - 1, cx + r);
+        const minY = Math.max(0, cy - r);
+        const maxY = Math.min(N - 1, cy + r);
+
+        if (tool === 'smooth') {
+          const copy = new Float32Array((maxX - minX + 1) * (maxY - minY + 1));
+          const w = maxX - minX + 1;
+          for (let y = minY; y <= maxY; y++) {
+            for (let x = minX; x <= maxX; x++) {
+              let sum = 0, cnt = 0;
+              for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                  const nx = x + dx, ny = y + dy;
+                  if (nx >= 0 && nx < N && ny >= 0 && ny < N) {
+                    sum += terrain[ny * N + nx];
+                    cnt++;
+                  }
+                }
+              }
+              copy[(y - minY) * w + (x - minX)] = sum / cnt;
+            }
+          }
+          for (let y = minY; y <= maxY; y++) {
+            for (let x = minX; x <= maxX; x++) {
+              const d2 = (x - cx) ** 2 + (y - cy) ** 2;
+              if (d2 > r2) continue;
+              const k = Math.pow(1 - Math.sqrt(d2) / r, falloffExp) * strength * 0.6;
+              const idx = y * N + x;
+              terrain[idx] = terrain[idx] * (1 - k) + copy[(y - minY) * w + (x - minX)] * k;
+            }
+          }
+          state.meshDirty = true;
+          state.texDirty = true;
+          state.watershedDirty = true;
+          return;
+        }
+
+        for (let y = minY; y <= maxY; y++) {
+          for (let x = minX; x <= maxX; x++) {
+            const d2 = (x - cx) ** 2 + (y - cy) ** 2;
+            if (d2 > r2) continue;
+            const norm = 1 - Math.sqrt(d2) / r;
+            const weight = Math.pow(norm, falloffExp);
+            const idx = y * N + x;
+
+            if (tool === 'raise') {
+              terrain[idx] = Math.min(MAX_HEIGHT_M, terrain[idx] + weight * strength * 14);
+            } else if (tool === 'lower') {
+              terrain[idx] = Math.max(20, terrain[idx] - weight * strength * 14);
+            } else if (tool === 'flatten') {
+              terrain[idx] += (state.flattenTargetH - terrain[idx]) * weight * strength * 0.45;
+            } else if (tool === 'rain') {
+              water[idx] += weight * state.rainIntensity * 2.2;
+            } else if (tool === 'volcano') {
+              lava[idx] += weight * strength * 2.4;
+              // 輕微抬高火山口
+              terrain[idx] = Math.min(MAX_HEIGHT_M, terrain[idx] + weight * 0.35);
+            }
+          }
+        }
+
+        if (tool === 'raise' || tool === 'lower' || tool === 'flatten' || tool === 'volcano') {
+          state.meshDirty = true;
+          state.watershedDirty = true;
+        }
+        state.texDirty = true;
+      }
+
+      // 更新底部即時資訊面板
+      function updateInfoBar(gx, gy) {
+        if (gx < 0 || gy < 0) return;
+        const x = Math.round(gx);
+        const y = Math.round(gy);
+        const idx = y * N + x;
+        const h = terrain[idx];
+        const w = water[idx];
+        const lv = lava[idx];
+        const slopeDeg = getSlopeDeg(x, y);
+        const gradRatio = slopeDeg > 0.3 ? `1 : ${(1 / Math.tan(slopeDeg * Math.PI / 180)).toFixed(1)}` : '平地';
+
+        const cols = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+        const colIdx = Math.min(7, Math.floor((x / N) * 8));
+        const rowIdx = Math.min(7, Math.floor((y / N) * 8)) + 1;
+
+        document.getElementById('infoGrid').textContent = `${cols[colIdx]}${rowIdx}`;
+        document.getElementById('infoElev').textContent = `${Math.round(h)} 米`;
+        document.getElementById('infoSlope').textContent = `${slopeDeg.toFixed(1)}° (${gradRatio})`;
+
+        let wState = '乾燥';
+        if (lv > 0.2) wState = `熔岩流動 (${lv.toFixed(1)}m)`;
+        else if (w > 8) wState = `深水／湖泊 (${w.toFixed(1)}m)`;
+        else if (w > 1.5) wState = `水流／河道 (${w.toFixed(1)}m)`;
+        else if (w > 0.15) wState = `淺水濕潤 (${w.toFixed(1)}m)`;
+        else if (snow[idx] > 0.5) wState = `高山積雪`;
+
+        document.getElementById('infoWater').textContent = wState;
+        document.getElementById('infoBasin').textContent = `集水區 #${basinId[idx]}`;
+      }
+
+      /* =====================================================================
+         10. 地形剖面圖計算與繪製
+         ===================================================================== */
+      function renderProfileChart() {
+        if (!state.profileA || !state.profileB) return;
+        const drawer = document.getElementById('profileDrawer');
+        drawer.classList.add('visible');
+
+        const pCanvas = document.getElementById('profileCanvas');
+        const ctx = pCanvas.getContext('2d');
+        const W = pCanvas.width;
+        const H = pCanvas.height;
+        ctx.clearRect(0, 0, W, H);
+
+        const samples = 100;
+        const elevs = [];
+        const waters = [];
+        let minH = Infinity, maxH = -Infinity;
+
+        for (let i = 0; i <= samples; i++) {
+          const t = i / samples;
+          const gx = state.profileA.gx + (state.profileB.gx - state.profileA.gx) * t;
+          const gy = state.profileA.gy + (state.profileB.gy - state.profileA.gy) * t;
+          const h = sampleBilinear(terrain, gx, gy);
+          const w = sampleBilinear(water, gx, gy);
+          elevs.push(h);
+          waters.push(w);
+          if (h < minH) minH = h;
+          if (h + w > maxH) maxH = h + w;
+        }
+
+        const padL = 44, padR = 16, padT = 16, padB = 26;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const yMax = Math.max(400, Math.ceil(maxH / 100) * 100);
+
+        // 背景水平格線
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.fillStyle = '#475569';
+        ctx.font = '11px sans-serif';
+        ctx.textAlign = 'right';
+        for (let m = 0; m <= yMax; m += 200) {
+          const y = padT + plotH * (1 - m / yMax);
+          ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+          ctx.fillText(`${m}m`, padL - 6, y + 4);
+        }
+
+        // 水面填充
+        ctx.beginPath();
+        ctx.moveTo(padL, padT + plotH);
+        for (let i = 0; i <= samples; i++) {
+          const x = padL + (i / samples) * plotW;
+          const y = padT + plotH * (1 - (elevs[i] + waters[i]) / yMax);
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(padL + plotW, padT + plotH);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.45)';
+        ctx.fill();
+
+        // 地形剖面填充
+        ctx.beginPath();
+        ctx.moveTo(padL, padT + plotH);
+        for (let i = 0; i <= samples; i++) {
+          const x = padL + (i / samples) * plotW;
+          const y = padT + plotH * (1 - elevs[i] / yMax);
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(padL + plotW, padT + plotH);
+        ctx.closePath();
+        ctx.fillStyle = state.visMode === 'bw' ? '#94a3b8' : '#86efac';
+        ctx.fill();
+        ctx.strokeStyle = state.visMode === 'bw' ? '#0f172a' : '#15803d';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 標記 A、B 兩端
+        ctx.fillStyle = '#dc2626';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('A 點', padL, H - 7);
+        ctx.textAlign = 'right';
+        ctx.fillText('B 點', W - padR, H - 7);
+
+        // 計算實際水平距離 (依比例尺)
+        const distCells = Math.hypot(state.profileB.gx - state.profileA.gx, state.profileB.gy - state.profileA.gy);
+        const distM = distCells * getCellMeters();
+        const distStr = distM >= 1000 ? `${(distM / 1000).toFixed(2)} 公里` : `${Math.round(distM)} 米`;
+        document.getElementById('profileStats').innerHTML =
+          `<span>水平距離：<strong>${distStr}</strong></span>` +
+          `<span>起點 A：<strong>${Math.round(elevs[0])} 米</strong></span>` +
+          `<span>終點 B：<strong>${Math.round(elevs[samples])} 米</strong></span>` +
+          `<span>沿線最高：<strong>${Math.round(maxH)} 米</strong></span>` +
+          `<span>高低差：<strong>${Math.round(maxH - minH)} 米</strong></span>`;
+      }
+
+      function hideProfileDrawer() {
+        document.getElementById('profileDrawer').classList.remove('visible');
+      }
+
+      /* =====================================================================
+         11. 指標與觸控事件處理 (滑鼠 + 單指操作 + 雙指縮放旋轉)
+         ===================================================================== */
+      let lastPointerX = 0, lastPointerY = 0;
+      let activeTouches = new Map();
+      let lastPinchDist = 0;
+
+      stageEl.addEventListener('contextmenu', e => e.preventDefault());
+
+      stageEl.addEventListener('pointerdown', (e) => {
+        stageEl.setPointerCapture(e.pointerId);
+        activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        // 雙指觸控進入縮放／旋轉模式
+        if (activeTouches.size === 2) {
+          const pts = Array.from(activeTouches.values());
+          lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          state.isPointerDown = false;
+          return;
+        }
+
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+
+        // 右鍵或處於旋轉模式 -> 旋轉視角
+        if (e.button === 2 || state.interactMode === 'orbit') {
+          state.isRightOrOrbit = true;
+          return;
+        }
+
+        const hit = screenToGrid(e.clientX, e.clientY);
+        if (!hit) return;
+
+        // 任務點選驗證模式
+        if (state.activeTool === 'pickTask' && state.activePickTask) {
+          handleTaskMapPick(Math.round(hit.gx), Math.round(hit.gy));
+          return;
+        }
+
+        // 繪製剖面線模式
+        if (state.activeTool === 'profile') {
+          if (!state.profileA || (state.profileA && state.profileB)) {
+            state.profileA = { gx: hit.gx, gy: hit.gy };
+            state.profileB = null;
+            showToast('已設定起點 A，請再點擊終點 B');
+          } else {
+            state.profileB = { gx: hit.gx, gy: hit.gy };
+            renderProfileChart();
+            showToast('已產生 A → B 地形剖面圖');
+          }
+          return;
+        }
+
+        // 放置標示模式
+        if (state.activeTool === 'placeMarker') {
+          if (state.activeMarkerType === 'custom') {
+            state.pendingCustomPos = { gx: hit.gx, gy: hit.gy };
+            document.getElementById('customMarkerInput').value = '';
+            document.getElementById('customMarkerModal').classList.add('open');
+            setTimeout(() => document.getElementById('customMarkerInput').focus(), 50);
+          } else {
+            const meta = MARKER_META[state.activeMarkerType];
+            addMarker(state.activeMarkerType, meta.icon, meta.name, hit.gx, hit.gy);
+          }
+          return;
+        }
+
+        // 移動標示模式
+        if (state.activeTool === 'moveMarker') {
+          const rect = stageEl.getBoundingClientRect();
+          const sx = e.clientX - rect.left;
+          const sy = e.clientY - rect.top;
+          let closestId = null, bestD = 32;
+          for (const m of state.markers) {
+            const p = gridToScreen(m.gx, m.gy);
+            const d = Math.hypot(p.x - sx, p.y - sy);
+            if (d < bestD) { bestD = d; closestId = m.id; }
+          }
+          state.draggingMarkerId = closestId;
+          state.isPointerDown = true;
+          return;
+        }
+
+        // 一般地形筆刷／降雨／火山
+        state.isPointerDown = true;
+        if (state.activeTool === 'flatten') {
+          state.flattenTargetH = terrain[Math.round(hit.gy) * N + Math.round(hit.gx)];
+        }
+        applyBrushAt(hit.gx, hit.gy);
+        updateInfoBar(hit.gx, hit.gy);
+      });
+
+      stageEl.addEventListener('pointermove', (e) => {
+        if (activeTouches.has(e.pointerId)) {
+          activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }
+
+        // 雙指縮放
+        if (activeTouches.size === 2 && state.useWebGL) {
+          const pts = Array.from(activeTouches.values());
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (lastPinchDist > 0) {
+            camSpherical.radius = Math.max(45, Math.min(250, camSpherical.radius - (dist - lastPinchDist) * 0.45));
+            updateCamera();
+          }
+          lastPinchDist = dist;
+          return;
+        }
+
+        // 旋轉視角
+        if (state.isRightOrOrbit) {
+          const dx = e.clientX - lastPointerX;
+          const dy = e.clientY - lastPointerY;
+          lastPointerX = e.clientX;
+          lastPointerY = e.clientY;
+          if (state.useWebGL) {
+            camSpherical.theta -= dx * 0.008;
+            if (state.viewMode === '3d') {
+              camSpherical.phi = Math.max(0.08, Math.min(1.36, camSpherical.phi - dy * 0.007));
+            }
+            updateCamera();
+          }
+          return;
+        }
+
+        const hit = screenToGrid(e.clientX, e.clientY);
+        if (hit) {
+          state.hoverGX = hit.gx;
+          state.hoverGY = hit.gy;
+          updateInfoBar(hit.gx, hit.gy);
+
+          if (state.isPointerDown) {
+            if (state.activeTool === 'moveMarker' && state.draggingMarkerId !== null) {
+              const m = state.markers.find(item => item.id === state.draggingMarkerId);
+              if (m) { m.gx = hit.gx; m.gy = hit.gy; }
+            } else {
+              applyBrushAt(hit.gx, hit.gy);
+              if (state.profileA && state.profileB) renderProfileChart();
+            }
+          }
+        } else {
+          state.hoverGX = -1;
+          state.hoverGY = -1;
+        }
+      });
+
+      function endPointer(e) {
+        activeTouches.delete(e.pointerId);
+        if (activeTouches.size < 2) lastPinchDist = 0;
+        state.isPointerDown = false;
+        state.isRightOrOrbit = false;
+        state.draggingMarkerId = null;
+      }
+      stageEl.addEventListener('pointerup', endPointer);
+      stageEl.addEventListener('pointercancel', endPointer);
+
+      stageEl.addEventListener('wheel', (e) => {
+        if (!state.useWebGL) return;
+        e.preventDefault();
+        camSpherical.radius = Math.max(45, Math.min(250, camSpherical.radius + e.deltaY * 0.12));
+        updateCamera();
+      }, { passive: false });
+
+      /* =====================================================================
+         12. 地圖標示管理
+         ===================================================================== */
+      let markerSeq = 1;
+      function addMarker(type, icon, label, gx, gy) {
+        state.markers.push({ id: markerSeq++, type, icon, label, gx, gy });
+        renderMarkerList();
+        showToast(`已放置標示：${icon} ${label}`);
+      }
+
+      function removeMarker(id) {
+        state.markers = state.markers.filter(m => m.id !== id);
+        renderMarkerList();
+      }
+
+      function renderMarkerList() {
+        const list = document.getElementById('markerList');
+        document.getElementById('markerCount').textContent = String(state.markers.length);
+        if (state.markers.length === 0) {
+          list.innerHTML = '<div style="color:var(--text-muted);font-size:12px;">尚未放置標示，請選擇上方符號再點擊沙箱。</div>';
+          return;
+        }
+        list.innerHTML = state.markers.map(m => {
+          const h = Math.round(terrain[Math.round(m.gy) * N + Math.round(m.gx)]);
+          return `<div class="marker-row">
+            <span>${m.icon} <strong>${escapeHtml(m.label)}</strong> (${h}m)</span>
+            <button class="marker-del" data-del-id="${m.id}">移除</button>
+          </div>`;
+        }).join('');
+
+        list.querySelectorAll('.marker-del').forEach(btn => {
+          btn.addEventListener('click', () => removeMarker(Number(btn.dataset.delId)));
+        });
+      }
+
+      function escapeHtml(str) {
+        return str.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+
+      /* =====================================================================
+         13. 教學情境與任務介面渲染
+         ===================================================================== */
+      function renderScenarioUI() {
+        const scKey = state.currentScenario;
+        const sc = SCENARIOS[scKey];
+        const container = document.getElementById('scenarioContainer');
+
+        let html = `<div class="scenario-card">
+          <div class="scenario-title">${sc.title}</div>
+          <div class="scenario-desc">${sc.desc}</div>
+        </div>`;
+
+        sc.tasks.forEach((task, idx) => {
+          const key = `${scKey}_${idx}`;
+          const isDone = !!state.taskResults[key];
+          html += `<div class="task-item ${isDone ? 'done' : ''}" id="taskCard_${idx}">
+            <div class="task-head">
+              <span>${task.title}</span>
+              <span class="task-status">${isDone ? '已完成 ✓' : '未完成'}</span>
+            </div>`;
+
+          if (task.type === 'pick') {
+            const isPicking = state.activeTool === 'pickTask' && state.activePickTask && state.activePickTask.taskIndex === idx;
+            html += `<button class="tool-btn ${isPicking ? 'active' : ''}" data-pick-idx="${idx}" style="width:100%;min-height:34px;font-size:12.5px;">
+              ${isPicking ? '🎯 請點擊地圖上的目標位置...' : '👆 在地圖上點選答案'}
+            </button>`;
+          } else if (task.type === 'markerCheck') {
+            html += `<button class="tool-btn" data-mcheck-idx="${idx}" style="width:100%;min-height:34px;font-size:12.5px;">
+              ✅ 檢查已放置的標示位置
+            </button>`;
+          } else if (task.type === 'quiz') {
+            task.options.forEach((opt, oi) => {
+              html += `<button class="quiz-opt" data-q-idx="${idx}" data-o-idx="${oi}">${opt.text}</button>`;
+            });
+          }
+
+          if (!state.hideAnswers) {
+            html += `<button class="t-mini-btn" data-hint-idx="${idx}" style="margin-top:6px;">💡 顯示提示</button>
+              <div class="hint-box" id="hintBox_${idx}">${task.hint}</div>`;
+          }
+
+          html += `<div class="task-feedback" id="taskFb_${idx}"></div></div>`;
+        });
+
+        container.innerHTML = html;
+
+        // 綁定任務事件
+        container.querySelectorAll('[data-pick-idx]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.pickIdx);
+            state.activePickTask = { scenarioId: scKey, taskIndex: idx };
+            setActiveTool('pickTask');
+            setInteractMode('sculpt');
+            renderScenarioUI();
+            showToast('請直接點擊沙箱地圖上的位置作答');
+          });
+        });
+
+        container.querySelectorAll('[data-mcheck-idx]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.mcheckIdx);
+            const res = sc.tasks[idx].check();
+            showTaskFeedback(scKey, idx, res.ok, res.msg);
+          });
+        });
+
+        container.querySelectorAll('[data-q-idx]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.qIdx);
+            const oi = Number(btn.dataset.oIdx);
+            const opt = sc.tasks[idx].options[oi];
+            const msg = state.hideAnswers ? (opt.ok ? '回答正確！' : '尚未正確，請再思考。') : opt.fb;
+            showTaskFeedback(scKey, idx, opt.ok, msg);
+          });
+        });
+
+        container.querySelectorAll('[data-hint-idx]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const box = document.getElementById(`hintBox_${btn.dataset.hintIdx}`);
+            if (box) box.classList.toggle('visible');
+          });
+        });
+      }
+
+      function handleTaskMapPick(gx, gy) {
+        const { scenarioId, taskIndex } = state.activePickTask;
+        const task = SCENARIOS[scenarioId].tasks[taskIndex];
+        const res = task.check(gx, gy);
+        showTaskFeedback(scenarioId, taskIndex, res.ok, res.msg);
+        if (res.ok) {
+          state.activePickTask = null;
+          setActiveTool('raise');
+        }
+      }
+
+      function showTaskFeedback(scKey, idx, ok, msg) {
+        if (ok) state.taskResults[`${scKey}_${idx}`] = true;
+        renderScenarioUI();
+        const fb = document.getElementById(`taskFb_${idx}`);
+        if (fb) {
+          fb.textContent = msg;
+          fb.className = `task-feedback ${ok ? 'ok' : 'err'}`;
+        }
+        showToast(ok ? '🎉 任務驗證通過！' : '💡 提示：請查看任務回饋');
+      }
+
+      /* =====================================================================
+         14. UI 狀態同步與控制綁定
+         ===================================================================== */
+      function setActiveTool(tool) {
+        state.activeTool = tool;
+        document.querySelectorAll('[data-tool]').forEach(b => {
+          b.classList.toggle('active', b.dataset.tool === tool);
+        });
+        if (tool !== 'placeMarker') {
+          document.querySelectorAll('[data-marker]').forEach(b => b.classList.remove('active'));
+        }
+        document.getElementById('infoTool').textContent = TOOL_NAMES[tool] || tool;
+        if (tool !== 'pickTask') state.activePickTask = null;
+      }
+
+      function setInteractMode(mode) {
+        state.interactMode = mode;
+        document.getElementById('btnInteractSculpt').classList.toggle('active', mode === 'sculpt');
+        document.getElementById('btnInteractOrbit').classList.toggle('active', mode === 'orbit');
+        stageEl.classList.toggle('orbit-cursor', mode === 'orbit');
+      }
+
+      function setVisMode(mode) {
+        state.visMode = mode;
+        document.querySelectorAll('[data-vismode]').forEach(b => {
+          b.classList.toggle('active', b.dataset.vismode === mode);
+        });
+        document.getElementById('headerModeBadge').textContent = VIS_MODE_NAMES[mode];
+        document.getElementById('btnQuickBW').classList.toggle('active', mode === 'bw');
+        updateLegendRamp();
+        state.texDirty = true;
+      }
+
+      function updateLegendRamp() {
+        const ramp = document.getElementById('legendRamp');
+        if (state.visMode === 'bw') {
+          ramp.style.background = 'linear-gradient(90deg, #f5f5f5, #cccccc, #969696)';
+        } else if (state.visMode === 'hypsometric') {
+          ramp.style.background = 'linear-gradient(90deg, #38a169 0%, #7ec86e 20%, #e1e482 38%, #f4c068 55%, #e08a52 70%, #b2664a 85%, #eeecf5 100%)';
+        } else if (state.visMode === 'contour') {
+          ramp.style.background = 'linear-gradient(90deg, #f8f4e8, #e6dec8)';
+        } else {
+          ramp.style.background = 'linear-gradient(90deg, #4a945c, #70ae62, #b0ba72, #b69060, #8e705c, #eef2f6)';
+        }
+      }
+
+      function updateScaleWidget() {
+        const mapSpanM = 0.12 * state.scaleDenom;
+        const segM = Math.round(mapSpanM / 12);
+        const segStr = segM >= 1000 ? `${(segM / 1000).toFixed(1)} 公里` : `${segM} 米`;
+        document.getElementById('scaleLabel').textContent =
+          `比例尺 1 : ${state.scaleDenom.toLocaleString()}　(每格 ${segStr})`;
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+      }
+
+      function bindUIEvents() {
+        // 分頁切換
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+            // 手機收合狀態下點擊分頁自動展開
+            const panel = document.getElementById('toolPanel');
+            if (panel.classList.contains('collapsed')) {
+              panel.classList.remove('collapsed');
+              document.getElementById('drawerHandleText').textContent = '收合工具列';
+            }
+          });
+        });
+
+        // 手機底部抽屜收合
+        document.getElementById('mobileDrawerHandle').addEventListener('click', () => {
+          const panel = document.getElementById('toolPanel');
+          const isCol = panel.classList.toggle('collapsed');
+          document.getElementById('drawerHandleText').textContent = isCol ? '展開工具列' : '收合工具列';
+          setTimeout(handleResize, 260);
+        });
+
+        // 地形與水文工具按鈕
+        document.querySelectorAll('[data-tool]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            setActiveTool(btn.dataset.tool);
+            setInteractMode('sculpt');
+            if (btn.dataset.tool === 'profile') {
+              showToast('請在地圖上依序點擊起點 A 與終點 B');
+            }
+          });
+        });
+
+        // 標示按鈕
+        document.querySelectorAll('[data-marker]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.activeMarkerType = btn.dataset.marker;
+            setActiveTool('placeMarker');
+            setInteractMode('sculpt');
+            document.querySelectorAll('[data-marker]').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            showToast(`已選擇「${MARKER_META[btn.dataset.marker].name}」，請點擊沙箱放置`);
+          });
+        });
+
+        // 筆刷滑桿
+        document.getElementById('rngBrushSize').addEventListener('input', e => {
+          state.brushSize = Number(e.target.value);
+          document.getElementById('valBrushSize').textContent = `${state.brushSize} 格`;
+        });
+        document.getElementById('rngBrushStrength').addEventListener('input', e => {
+          state.brushStrength = Number(e.target.value) / 100;
+          document.getElementById('valBrushStrength').textContent = `${e.target.value}%`;
+        });
+        document.getElementById('rngBrushFalloff').addEventListener('input', e => {
+          state.brushFalloff = Number(e.target.value) / 100;
+          document.getElementById('valBrushFalloff').textContent = `${e.target.value}%`;
+        });
+
+        // 重設與清除地形
+        document.getElementById('btnResetTerrain').addEventListener('click', () => {
+          generateScenarioTerrain(state.currentScenario);
+          showToast('已重設目前情境地形');
+        });
+        document.getElementById('btnClearAll').addEventListener('click', () => {
+          terrain.fill(120);
+          water.fill(0);
+          sediment.fill(0);
+          lava.fill(0);
+          snow.fill(0);
+          state.markers = [];
+          state.profileA = null;
+          state.profileB = null;
+          hideProfileDrawer();
+          renderMarkerList();
+          state.meshDirty = true;
+          state.texDirty = true;
+          state.watershedDirty = true;
+          computeWatersheds();
+          showToast('已清空所有地形、水流與標示');
+        });
+
+        // 水文控制
+        document.getElementById('btnGlobalRain').addEventListener('click', (e) => {
+          state.globalRain = !state.globalRain;
+          e.currentTarget.classList.toggle('active', state.globalRain);
+          e.currentTarget.textContent = state.globalRain ? '⛈️ 全域降雨：開' : '⛈️ 全域降雨：關';
+        });
+        document.getElementById('btnDrainWater').addEventListener('click', () => {
+          water.fill(0);
+          lava.fill(0);
+          sediment.fill(0);
+          state.globalRain = false;
+          const b = document.getElementById('btnGlobalRain');
+          b.classList.remove('active');
+          b.textContent = '⛈️ 全域降雨：關';
+          state.texDirty = true;
+          state.meshDirty = true;
+          showToast('已清除全部積水與熔岩');
+        });
+        document.getElementById('rngRainIntensity').addEventListener('input', e => {
+          state.rainIntensity = Number(e.target.value) / 100;
+          document.getElementById('valRainIntensity').textContent = `${e.target.value}%`;
+        });
+        document.getElementById('rngFlowSpeed').addEventListener('input', e => {
+          state.flowSpeed = Number(e.target.value) / 100;
+          document.getElementById('valFlowSpeed').textContent = `${e.target.value}%`;
+        });
+        document.getElementById('rngEvapRate').addEventListener('input', e => {
+          state.evapRate = Number(e.target.value) / 100;
+          document.getElementById('valEvapRate').textContent = `${e.target.value}%`;
+        });
+
+        // 雪山／融雪／侵蝕／沉積
+        document.getElementById('btnSnowMode').addEventListener('click', (e) => {
+          state.snowMode = !state.snowMode;
+          e.currentTarget.classList.toggle('active', state.snowMode);
+          if (state.snowMode) {
+            for (let i = 0; i < SIZE; i++) {
+              if (terrain[i] > 480) snow[i] = Math.max(snow[i], 6);
+            }
+            state.texDirty = true;
+            showToast('已開啟高山積雪（海拔 480 米以上）');
+          }
+        });
+        document.getElementById('btnMeltSnow').addEventListener('click', (e) => {
+          state.snowMode = false;
+          document.getElementById('btnSnowMode').classList.remove('active');
+          state.meltingSnow = !state.meltingSnow;
+          e.currentTarget.classList.toggle('active', state.meltingSnow);
+          if (state.meltingSnow) showToast('開始融雪，融水將沿山坡下流');
+        });
+        document.getElementById('chkErosion').addEventListener('change', e => {
+          state.erosionOn = e.target.checked;
+        });
+        document.getElementById('chkDeposition').addEventListener('change', e => {
+          state.depositionOn = e.target.checked;
+        });
+
+        // 顯示模式與圖層
+        document.querySelectorAll('[data-vismode]').forEach(btn => {
+          btn.addEventListener('click', () => setVisMode(btn.dataset.vismode));
+        });
+        document.getElementById('rngContourInt').addEventListener('input', e => {
+          state.contourInterval = Number(e.target.value);
+          document.getElementById('valContourInt').textContent = `${state.contourInterval} 米`;
+          state.texDirty = true;
+        });
+        document.getElementById('chkContours').addEventListener('change', e => { state.showContours = e.target.checked; state.texDirty = true; });
+        document.getElementById('chkLabels').addEventListener('change', e => { state.showLabels = e.target.checked; state.texDirty = true; });
+        document.getElementById('chkArrows').addEventListener('change', e => { state.showArrows = e.target.checked; state.texDirty = true; });
+        document.getElementById('chkGrid').addEventListener('change', e => { state.showGrid = e.target.checked; state.texDirty = true; });
+        document.getElementById('chkWatershed').addEventListener('change', e => {
+          state.showWatershed = e.target.checked;
+          if (state.showWatershed) computeWatersheds();
+          state.texDirty = true;
+        });
+        document.getElementById('selScale').addEventListener('change', e => {
+          state.scaleDenom = Number(e.target.value);
+          updateScaleWidget();
+          if (state.profileA && state.profileB) renderProfileChart();
+        });
+        document.getElementById('rngVertExag').addEventListener('input', e => {
+          state.vertExag = Number(e.target.value);
+          document.getElementById('valVertExag').textContent = `${state.vertExag.toFixed(1)}x`;
+          state.meshDirty = true;
+        });
+
+        // 視角切換 (3D / 2D 俯視)
+        document.getElementById('btnView3D').addEventListener('click', () => {
+          if (!state.useWebGL) { showToast('此瀏覽器目前使用 2D 模式'); return; }
+          state.viewMode = '3d';
+          camSpherical.phi = 0.85;
+          camSpherical.radius = 132;
+          updateCamera();
+          document.getElementById('btnView3D').classList.add('active');
+          document.getElementById('btnView2D').classList.remove('active');
+        });
+        document.getElementById('btnView2D').addEventListener('click', () => {
+          state.viewMode = '2d';
+          if (state.useWebGL) {
+            camSpherical.phi = 0.02;
+            camSpherical.theta = 0;
+            camSpherical.radius = 148;
+            updateCamera();
+          }
+          document.getElementById('btnView2D').classList.add('active');
+          document.getElementById('btnView3D').classList.remove('active');
+        });
+        document.getElementById('btnInteractSculpt').addEventListener('click', () => setInteractMode('sculpt'));
+        document.getElementById('btnInteractOrbit').addEventListener('click', () => setInteractMode('orbit'));
+        document.getElementById('btnResetCam').addEventListener('click', () => {
+          camSpherical.theta = 0;
+          camSpherical.phi = state.viewMode === '3d' ? 0.85 : 0.02;
+          camSpherical.radius = state.viewMode === '3d' ? 132 : 148;
+          camSpherical.targetX = 0;
+          camSpherical.targetZ = 0;
+          updateCamera();
+        });
+        document.getElementById('compassWidget').addEventListener('click', () => {
+          camSpherical.theta = 0;
+          updateCamera();
+          showToast('已回正北方');
+        });
+
+        // 圖例與剖面面板開關
+        document.getElementById('btnToggleLegend').addEventListener('click', () => {
+          document.getElementById('legendCard').classList.toggle('hidden');
+        });
+        document.getElementById('btnCloseLegend').addEventListener('click', () => {
+          document.getElementById('legendCard').classList.add('hidden');
+        });
+        document.getElementById('btnCloseProfile').addEventListener('click', () => {
+          hideProfileDrawer();
+          state.profileA = null;
+          state.profileB = null;
+        });
+
+        // 清除標示 & 自訂文字標示 Modal
+        document.getElementById('btnClearMarkers').addEventListener('click', () => {
+          state.markers = [];
+          renderMarkerList();
+          showToast('已清除全部地圖標示');
+        });
+        document.getElementById('btnCancelCustomMarker').addEventListener('click', () => {
+          document.getElementById('customMarkerModal').classList.remove('open');
+        });
+        document.getElementById('btnConfirmCustomMarker').addEventListener('click', () => {
+          const txt = document.getElementById('customMarkerInput').value.trim();
+          if (txt && state.pendingCustomPos) {
+            addMarker('custom', '🏷️', txt, state.pendingCustomPos.gx, state.pendingCustomPos.gy);
+          }
+          document.getElementById('customMarkerModal').classList.remove('open');
+        });
+
+        // 教學情境切換
+        document.getElementById('selScenario').addEventListener('change', e => {
+          state.currentScenario = e.target.value;
+          generateScenarioTerrain(state.currentScenario);
+          renderScenarioUI();
+          showToast(`已切換至：${SCENARIOS[state.currentScenario].title}`);
+        });
+        document.getElementById('btnLoadScenario').addEventListener('click', () => {
+          generateScenarioTerrain(state.currentScenario);
+          showToast('已重新載入此情境預設地形');
+        });
+
+        // 教師模式控制
+        document.getElementById('btnTeacherMode').addEventListener('click', (e) => {
+          state.teacherMode = !state.teacherMode;
+          e.currentTarget.classList.toggle('teacher-on', state.teacherMode);
+          document.getElementById('teacherBar').classList.toggle('visible', state.teacherMode);
+          setTimeout(handleResize, 60);
+        });
+        document.getElementById('btnHideAnswers').addEventListener('click', (e) => {
+          state.hideAnswers = !state.hideAnswers;
+          e.currentTarget.classList.toggle('active', state.hideAnswers);
+          e.currentTarget.textContent = state.hideAnswers ? '👁️ 顯示任務提示與答案' : '🙈 隱藏任務提示與答案';
+          renderScenarioUI();
+        });
+        document.getElementById('btnQuickBW').addEventListener('click', () => {
+          setVisMode(state.visMode === 'bw' ? 'natural' : 'bw');
+        });
+        document.getElementById('btnExportPNG').addEventListener('click', () => {
+          try {
+            const link = document.createElement('a');
+            link.download = `地理科電子沙箱_${state.visMode}.png`;
+            link.href = state.useWebGL ? webglCanvas.toDataURL('image/png') : texCanvas.toDataURL('image/png');
+            link.click();
+            showToast('已匯出目前沙箱畫面 (PNG)');
+          } catch (err) {
+            showToast('匯出失敗，請改用螢幕截圖');
+          }
+        });
+        document.getElementById('btnSimPause').addEventListener('click', (e) => {
+          state.simPaused = !state.simPaused;
+          e.currentTarget.classList.toggle('active', state.simPaused);
+          e.currentTarget.textContent = state.simPaused ? '▶️ 繼續模擬' : '⏸️ 暫停模擬';
+        });
+        document.getElementById('selSimSpeed').addEventListener('change', e => {
+          state.simSpeed = Number(e.target.value);
+        });
+        document.getElementById('btnTeacherReset').addEventListener('click', () => {
+          generateScenarioTerrain(state.currentScenario);
+          showToast('已重設目前課堂場景');
+        });
+
+        // 說明視窗
+        document.getElementById('btnHelp').addEventListener('click', () => {
+          document.getElementById('helpModal').classList.add('open');
+        });
+        document.getElementById('btnCloseHelp').addEventListener('click', () => {
+          document.getElementById('helpModal').classList.remove('open');
+        });
+
+        window.addEventListener('resize', handleResize);
+      }
+
+      /* =====================================================================
+         15. 主動畫迴圈
+         ===================================================================== */
+      function animate() {
+        requestAnimationFrame(animate);
+        state.frameCount++;
+
+        stepSimulation();
+
+        if (state.watershedDirty && state.showWatershed && state.frameCount % 12 === 0) {
+          computeWatersheds();
+          state.texDirty = true;
+        }
+        if (state.texDirty) {
+          updateTerrainTexture();
+        }
+        if (state.meshDirty) {
+          updateTerrainMesh();
+        }
+        if (state.useWebGL && renderer) {
+          renderer.render(scene, camera);
+        }
+        drawOverlay2D();
+      }
+
+      // 初始化啟動
+      window.addEventListener('load', () => {
+        initRenderer();
+        bindUIEvents();
+        updateLegendRamp();
+        updateScaleWidget();
+        generateScenarioTerrain('contours');
+        renderScenarioUI();
+        renderMarkerList();
+        animate();
+      });
+    })();
+  </script>
+</body>
+</html>
